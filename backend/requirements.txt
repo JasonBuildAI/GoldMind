@@ -21,7 +21,7 @@
 
 # FastAPI and Server
 fastapi==0.165.0
-uvicorn[standard]==0.54.0
+uvicorn[standard]==0.55.0
 python-multipart==0.0.34
 
 # Database
@@ -29,9 +29,9 @@ sqlalchemy==2.1.9
 pymysql==1.2.4
 
 # LLM (all clients are built by app/services/llm_provider.py)
-langchain-core==1.8.4
+langchain-core==1.8.5
 langchain-openai==1.8.5
-openai==3.57.0
+openai==3.60.0
 
 # Validation
 pydantic==2.14.4
@@ -59,4 +59,4 @@ python-dotenv==1.2.4
 loguru==0.8.0
 # [socks] pulls in socksio. If the host sets a SOCKS proxy, httpx raises while
 # building a client without it, which makes every LLM call fail (see LLM_TRUST_ENV).
-httpx[socks]==0.28.1
+httpx[socks]==0.29.0
