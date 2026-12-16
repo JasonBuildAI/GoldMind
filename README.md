@@ -26,7 +26,6 @@
   <a href="#-harness-架构">Harness 架构</a> ·
   <a href="#-快速开始">快速开始</a> ·
   <a href="#-常用命令">常用命令</a> ·
-  <a href="#-截图">截图</a> ·
   <a href="#-量化与监测仪表盘">量化与监测</a> ·
   <a href="#-文档">文档</a>
 </p>
@@ -111,24 +110,6 @@ npm test
 npm run build
 npm run test:e2e
 ```
-
-## 📸 截图
-
-以下 15 张截图拍自 2026-10-03 的真实运行栈，由 `app/scripts/capture_screenshots.mjs` 生成。
-
-| 页面 | 截图 |
-|---|---|
-| 首屏 · 今日结论 | <img src="docs/images/screenshots/dashboard.png" width="700" alt="首屏：左栏速览与今日结论"> |
-| 行情 | <img src="docs/images/screenshots/market.png" width="700" alt="行情：报价卡与全字段快照表"> |
-| 走势 | <img src="docs/images/screenshots/price-trend.png" width="700" alt="走势：近 100 个交易日"> |
-| 多空对照 | <img src="docs/images/screenshots/news-analysis-up.png" width="340" alt="看涨因素"> <img src="docs/images/screenshots/news-analysis-down.png" width="340" alt="看跌因素"> |
-| 机构观点 | <img src="docs/images/screenshots/institutional-views.png" width="700" alt="机构观点：目标价与预测日期"> |
-| 消息 | <img src="docs/images/screenshots/messages.png" width="700" alt="消息：24 小时窗口里的高权威消息"> |
-| 量化预测 / 公允价值 | <img src="docs/images/screenshots/quant-prediction.png" width="340" alt="量化预测"> <img src="docs/images/screenshots/quant-fair-value.png" width="340" alt="公允价值分解"> |
-| 监测 / 回测 | <img src="docs/images/screenshots/quant-monitor.png" width="340" alt="监测仪表盘（22 行水位表）"> <img src="docs/images/screenshots/quant-accuracy.png" width="340" alt="回测命中率与覆盖率"> |
-| 投资策略 | <img src="docs/images/screenshots/investment-advice.png" width="560" alt="投资策略：三档策略与执行细则"> |
-| 研究页：裁决 / 前向窗口 | <img src="docs/images/screenshots/research-verdict.png" width="340" alt="研究页：版本与裁决"> <img src="docs/images/screenshots/research-forward-window.png" width="340" alt="研究页：前向留出期倒计时"> |
-| 研究页：技能总览 | <img src="docs/images/screenshots/research-overview.png" width="700" alt="研究页：五个尺度的技能总览"> |
 
 ## 📐 量化与监测仪表盘
 

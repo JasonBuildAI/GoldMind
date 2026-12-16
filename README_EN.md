@@ -26,7 +26,6 @@
   <a href="#-harness-architecture">Harness architecture</a> •
   <a href="#-quick-start">Quick start</a> •
   <a href="#-common-commands">Commands</a> •
-  <a href="#-screenshots">Screenshots</a> •
   <a href="#-quant-and-monitoring">Quant</a> •
   <a href="#-documentation">Docs</a>
 </p>
@@ -113,24 +112,6 @@ npm test
 npm run build
 npm run test:e2e
 ```
-
-## 📸 Screenshots
-
-All 15 screenshots were taken on 2026-10-03 against a real running stack by `app/scripts/capture_screenshots.mjs`.
-
-| Page | Screenshot |
-|---|---|
-| Masthead · conclusion | <img src="docs/images/screenshots/dashboard.png" width="700" alt="Masthead: sidebar brief and the day's conclusion"> |
-| Market | <img src="docs/images/screenshots/market.png" width="700" alt="Market: quote cards and snapshot table"> |
-| Price trend | <img src="docs/images/screenshots/price-trend.png" width="700" alt="Price trend: last 100 trading days"> |
-| Factors | <img src="docs/images/screenshots/news-analysis-up.png" width="340" alt="Bullish factors"> <img src="docs/images/screenshots/news-analysis-down.png" width="340" alt="Bearish factors"> |
-| Institutional views | <img src="docs/images/screenshots/institutional-views.png" width="700" alt="Institutional views: targets and forecast dates"> |
-| Messages | <img src="docs/images/screenshots/messages.png" width="700" alt="Messages: high-authority items in the 24-hour window"> |
-| Quant forecast / fair value | <img src="docs/images/screenshots/quant-prediction.png" width="340" alt="Quant forecast"> <img src="docs/images/screenshots/quant-fair-value.png" width="340" alt="Fair-value decomposition"> |
-| Monitor / backtest | <img src="docs/images/screenshots/quant-monitor.png" width="340" alt="Monitor dashboard (22 rows)"> <img src="docs/images/screenshots/quant-accuracy.png" width="340" alt="Backtest accuracy and coverage"> |
-| Investment strategy | <img src="docs/images/screenshots/investment-advice.png" width="560" alt="Investment strategy: three tiers and execution rules"> |
-| Research: verdict / forward window | <img src="docs/images/screenshots/research-verdict.png" width="340" alt="Research page: verdict"> <img src="docs/images/screenshots/research-forward-window.png" width="340" alt="Research page: forward-window countdown"> |
-| Research: skill overview | <img src="docs/images/screenshots/research-overview.png" width="700" alt="Research page: skill overview across five horizons"> |
 
 ## 📐 Quant and monitoring
 
