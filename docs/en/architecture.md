@@ -2,40 +2,46 @@
 
 > 🌐 [中文](../ARCHITECTURE.md) | **English**
 
-This document describes the **current implementation**. What the product should do is in
-[`00-产品方向.md`](../00-产品方向.md), commands and configuration are in
-[`README.md`](../../README.md), and the API specification is in [`api.md`](./api.md).
+This document describes the **current implementation**. For what the product should do, see
+[`product-direction.md`](./product-direction.md); for commands and configuration,
+[`../../README_EN.md`](../../README_EN.md); for the API spec, [`api.md`](./api.md).
 
-> This document used to be a 765-line "enterprise architecture whitepaper", much of which
-> (Redis, message bus, WebSocket, K8s/Istio, WAF, auth middleware, RAG engine) **does not exist**
-> in this project. It has now been rewritten to match the implementation; **every fact keeps a
-> single source of truth**, and the capability list follows `00-产品方向.md`.
+> This file was once a 765-line "enterprise architecture whitepaper" where much of the content
+> (Redis, message bus, WebSocket, K8s/Istio, WAF, auth middleware, a RAG engine) **does not exist**
+> in this project. It is rewritten to match the implementation: **every fact has one authority**,
+> and the capability list lives in `product-direction.md`. Since 2.1.0, the analysis layer in
+> section 3 is a **Harness architecture** (fixed kernel plus declarative skills).
 
 ---
 
 ## 1. Components
 
 ```
-┌──────────────┐   /api/**   ┌──────────────┐            ┌────────────────┐
-│  Browser     │ ──────────► │  FastAPI     │ ─────────► │ SQLite(default)│
-│  Vue 3       │             │  (uvicorn)   │            │ or MySQL(opt.) │
-└──────────────┘             └──────┬───────┘            └────────────────┘
+┌──────────────┐   /api/**   ┌──────────────┐            ┌─────────────────────┐
+│  browser     │ ──────────► │  FastAPI     │ ─────────► │ SQLite (default)    │
+│  Vue 3       │             │  (uvicorn)   │            │ or MySQL (optional) │
+└──────────────┘             └──────┬───────┘            └─────────────────────┘
                                     │
-                                    │ llm_provider (the only exit)
+                          HarnessRuntime (the only analysis execution path)
+                          prepare → gate → gateway → parse → validate → ledger
+                                    │
+                          ModelGateway (the only real model-call entry)
+                                    │
+                          llm_provider (the only client factory)
                                     ▼
-                             ┌──────────────┐
-                             │  any OpenAI  │
-                             │  compatible  │
-                             └──────────────┘
+                             ┌──────────────────┐
+                             │ any OpenAI-      │
+                             │ compatible       │
+                             │ endpoint         │
+                             └──────────────────┘
 ```
 
 The frontend **always uses relative paths** `/api/**`:
 
-- In development, `server.proxy` in `vite.config.ts` forwards them to `localhost:8000`
-- In production, `location /api/` in `app/nginx.conf` forwards them to `backend:8000`
+- in development `vite.config.ts`'s `server.proxy` forwards to `localhost:8000`
+- in production `app/nginx.conf`'s `location /api/` forwards to `backend:8000`
 
-As a result the browser never makes cross-origin requests, and CORS only has to cover local
-development addresses.
+So the browser makes no cross-origin requests and CORS only needs local dev origins.
 
 ---
 
@@ -43,99 +49,203 @@ development addresses.
 
 ```
 GoldMind/
-├── AGENTS.md              how to work: rules, gates, process
-├── README.md              directory, commands, configuration (single source of truth)
+├── AGENTS.md              how we work: rules, gates, process
+├── README.md              layout, commands, configuration (single source of truth)
 ├── docs/
-│   ├── 00-产品方向.md      what the product should do; current state vs goals
-│   ├── 10-密钥与隐私.md    secret rules and handling of the historical leak
+│   ├── 00-产品方向.md      what the product should be; current vs target
+│   ├── 10-密钥与隐私.md    key rules and the historical leak
 │   ├── ARCHITECTURE.md    this file
-│   └── API.md             API specification
+│   └── API.md             API spec
 ├── app/                   frontend (Vue 3 + Pinia + Vite; visual and copy rules in docs/20-前端设计规范.md)
-│   ├── src/views/dashboard/  the seven dashboard sections: conclusion / market / drivers / messages / quant prediction / investment strategy / data & methods
-│   ├── src/views/research/   the eight research sections: verdict / forward holdout / coverage / diagnostics / regimes / factors / benchmarks / sync
-│   ├── src/components/    in-section primitives (SectionBlock / StateBlock / DataTable / quotes / hand-rolled SVG charts ...)
-│   ├── src/layout/        left sidebar (wordmark / nav / brief / freshness) and footer
+│   ├── src/views/dashboard/  seven dashboard sections: verdict / market / drivers / messages / quant forecast / strategy / data
+│   ├── src/views/research/   research page, eight sections: verdict / forward holdout / coverage / diagnostics / regimes / factors / benchmarks / sync
+│   ├── src/components/    section primitives (SectionBlock / StateBlock / DataTable / quote / hand-drawn SVG charts …)
+│   ├── src/layout/        sidebar (wordmark / nav / brief / freshness) and footer
 │   ├── src/styles/        design tokens and base typography
 │   ├── src/services/api.ts  the only HTTP exit
-│   ├── src/stores/        Pinia: market polling / data freshness / AI config
-│   ├── src/entries/       two entries: dashboard (index.html) and research (research.html)
+│   ├── src/stores/        Pinia: market polling / freshness / AI config
+│   ├── src/entries/       two entries: dashboard (index.html) and research page (research.html)
 │   └── e2e/               Playwright end-to-end tests
 └── backend/
     ├── app/
-    │   ├── main.py        application entry, rate limiting, CORS
-    │   ├── config.py      every configuration item (pydantic-settings)
+    │   ├── main.py        app entry, rate limit, CORS
+    │   ├── config.py      all settings (pydantic-settings)
     │   ├── database.py    engine and session (SQLite by default; MySQL optional)
-    │   ├── models/        ORM definitions of the 6 tables
-    │   ├── routers/       4 router modules
-    │   ├── services/      business logic (see below)
-        │   └── utils/     rate_limit and so on
-    ├── scripts/           smoke_llm / dev_mock_llm / dev_seed_sqlite
-    └── tests/             unit / integration / e2e
+    │   ├── models/        ORM definitions (table list in section 6)
+    │   ├── harness/       analysis-layer Harness (fixed kernel + declarative skills, see section 3)
+    │   │   ├── contracts.py / parsing.py / tools.py / gateway.py /
+    │   │   ├── ledger.py / registry.py / runtime.py
+    │   │   └── skills/    six built-in skills and _templates.py (prompt template source of truth)
+    │   ├── routers/       API routes (incl. harness.py read-only observation endpoints)
+    │   ├── services/      business logic (llm_provider / llm_gate / claim_guard / advice_contract /
+    │   │                  quant/ …; analysis services keep their data / cache / persistence seams)
+    │   ├── tasks/ scheduler.py  scheduled tasks and timezone policy
+    │   └── utils/         timeutil / rate_limit / refresh_auth …
+    ├── scripts/           smoke_llm / dev_mock_llm / dev_seed_sqlite / quant_lab / gen_api_doc …
+    └── tests/             unit / integration / e2e (incl. test_harness.py)
 ```
 
 ---
 
-## 3. Analysis pipeline
+## 3. Harness architecture (analysis layer)
 
-**This is not a multi-agent system.** The five services each complete one independent single-turn
-LLM call and do not communicate with each other:
+**This is not a multi-agent system, and not a fixed pipeline framework (nor the "LangChain"
+early docs claimed).** Since 2.1.0 every LLM analysis capability runs as a **declarative skill**
+on one fixed kernel — a harness design borrowed from Hearth OS: **the kernel is fixed,
+capabilities plug in**. Execution stays deliberately simple: each run is one **single-turn
+structured analysis**; there is no multi-step ReAct loop and skills never talk to each other.
 
-```
-SQLite(gold_news, news_digest_items, gold_prices)
-        │
-        ▼
-  assemble prompt ──► llm.invoke() ──► parse JSON ──► two-level cache ──► HTTP response
-        ▲
-        └── optional: plugin-style web_search (LLM_SEARCH_ENABLED, off by default)
-```
+### 3.1 The kernel (fixed, not replaceable)
 
-News and the price context are assembled into one shared input packet by
-`services/analysis_input.py` (`build_analysis_input`: `news_items` / `news_block` / `price` /
-capability statement), consumed by the factor, institutional-view, advice and summary services.
-Every prompt states explicitly that the call is single-turn with no web or tool access and that
-missing data must be reported as such, so the model cannot fill gaps from memory.
-Factor output then passes a deterministic structure check in `services/factor_validation.py`
-(at most 5 factors, dedupe by id / title, ids restricted to the allowed set, best-effort numeric
-citation against the news actually sent); failing factors are dropped entirely, and if none
-survive the service degrades to an empty structure instead of caching half-dirty data.
-
-| Service | File | Output |
+| Part | File | Responsibility |
 |---|---|---|
-| Bullish factors | `services/bullish_factor_service.py` | 5 factors + summary |
-| Bearish factors | `services/bearish_factor_service.py` | 5 factors + summary |
-| Institutional views | `services/institution_prediction_service.py` | target prices and reasoning for the four major institutions |
-| Investment advice | `services/investment_advice_service.py` | three tiers of strategy + risk warnings |
-| Market summary | `services/market_summary_service.py` | core logic + risks + overall judgement |
+| Contracts | `app/harness/contracts.py` | `SkillSpec` / `ToolSpec` / `PromptPlan` / `ParseOutcome` / `HarnessContext` / `RunRecord` / `Generation` / `Skill` protocol; pure data and Protocol, no FastAPI / SQLAlchemy / LLM client dependency |
+| Registry & generation | `app/harness/registry.py` | `SkillRegistry` + `ToolRegistry`; hashes the skill list, tool list and every skill's prompt digest into a content-addressed `gen-<16hex>`, producing an **immutable `Generation` snapshot**; process-level singletons `get_registry` / `get_runtime` / `get_generation` |
+| Runtime | `app/harness/runtime.py` | `HarnessRuntime.execute(skill, ctx, force)`: the only execution path, see 3.2; never raises by default and degrades to `skill.fallback(ctx)`; `raise_errors=True` exists only for callers that need the failure reason (the news translation report) |
+| Model gateway | `app/harness/gateway.py` | `ModelGateway`: the **only entry** for real model calls; wraps `llm_provider.invoke_with_retries`, reports the call count, keeps call counters and links with the `llm_gate` daily budget |
+| Tools | `app/harness/tools.py` | `ToolRegistry`: four read-only data tools `news_window` / `price_context` / `price_window` / `recent_prices`; skills call them via `ctx.tool(id, **kwargs)` and the call names are recorded in the ledger |
+| Parsing | `app/harness/parsing.py` | `extract_json_object`: direct parse → code fence → outer-brace slice, one extractor for every skill |
+| Ledger | `app/harness/ledger.py` | append-only run ledger `CACHE_DIR/harness_runs.jsonl` (last 400 lines kept), `record_run` / `recent_runs` / `summarize_runs` |
 
-### Behavior on a cache miss
+### 3.2 The fixed flow of one run
 
-When the cache is empty, `GET .../xxx-ai` does **not** call the model: it returns built-in default
-content and triggers one background analysis, and the response carries
-`metadata.status = "analyzing"`. What really calls the model is `POST .../refresh` or the background
-task. On this basis the frontend uses a one-line notice to distinguish "real analysis" from
-"default content".
+```
+skill.prepare(ctx)               skill loads data via tools / params and builds the prompt, or decides to degrade before calling
+  └─ blocked? ── yes ──► return degraded result (no model call), ledger status=blocked:*
+llm_gate.prompt_fingerprint      sha256 after replacing declared volatile values
+  └─ not forced and input unchanged ──► reuse cache, ledger status=skipped_unchanged
+gateway.invoke(llm, prompt)      the only real model call: budget / retry / call counting
+  └─ budget spent / not configured / call error ──► skill fallback, ledger budget_exceeded / not_configured / unavailable
+skill.parse(response, ctx)       shared JSON extraction + skill-specific validation / sanitising
+  └─ parsed and has_content ──► record fingerprint and write cache (empty shells never record a fingerprint and are retried)
+ledger RunRecord                 run_id / skill / generation / status / duration / calls / fingerprint / tools
+```
+
+Ledger statuses: `succeeded`, `skipped_unchanged`, `degraded`, `blocked` (prefixed such as
+`blocked:no_news`), `budget_exceeded`, `not_configured`, `unavailable`, `error`. Every
+degradation is traceable in the ledger with its timestamp and reason.
+
+`HarnessContext` carries `db`, `params`, `llm` (an explicit instance), `llm_factory` (a lazy
+factory callback), `cache` and `tool_calls`. `llm_factory` guarantees that paths which must not
+call the model never construct a client early (construction raises when unconfigured), and tests
+that replace a service's `llm` attribute (spies) keep working.
+
+### 3.3 The six built-in skills
+
+Skills live in `app/harness/skills/`; each module implements the `Skill` protocol four ways:
+`spec` (`SkillSpec`: id / title / tools / cache_key / temperature / uses_fingerprint_gate / requires_content),
+`prompt_digest()`, `prepare(ctx) -> PromptPlan`, `parse(response, ctx) -> ParseOutcome` and
+`fallback(ctx) -> dict`.
+
+| Skill id | Module | Tools | Output | Host service |
+|---|---|---|---|---|
+| `bullish_factors` | `skills/bullish_factors.py` | `news_window`, `price_context` | up to 5 bullish factors + summary | `services/bullish_factor_service.py` |
+| `bearish_factors` | `skills/bearish_factors.py` | `news_window`, `price_context` | up to 5 bearish factors + summary | `services/bearish_factor_service.py` |
+| `institution_predictions` | `skills/institution_predictions.py` | `news_window` | each institution's latest verifiable forecast (date + source) | `services/institution_prediction_service.py` |
+| `investment_advice` | `skills/investment_advice.py` | `news_window`, `price_window`, `recent_prices` | three strategies + risk notes | `services/investment_advice_service.py` |
+| `market_summary` | `skills/market_summary.py` | — (input assembled by the caller) | core logic + risks + overall judgement | `services/market_summary_service.py` |
+| `news_translation` | `skills/news_translation.py` | — | English title/summary → Chinese title + 2–3 sentence brief | `services/news_translation.py` |
+
+- The five analysis services **keep every public seam**: class names, `GATE_KEY`, `_ANALYSIS_KEY`,
+  cache keys and response contracts are unchanged; a service builds a `HarnessContext`, calls
+  `get_runtime().execute(Skill(), ctx, force=force)`, then adds its own response metadata.
+- Prompt templates live in one source of truth, `skills/_templates.py`; skills no longer inline prompts.
+- Pure functions were extracted into neutral modules: `services/claim_guard.py` (institutional
+  claim honesty guard) and `services/advice_contract.py` (advice contract normalisation); the
+  original services re-export the same names.
+- `news_translation.translate_pending()` uses `execute(..., force=True, raise_errors=True)`;
+  each translation batch contains new items, so the fingerprint gate is off
+  (`uses_fingerprint_gate=False`, `requires_content=False`).
+
+### 3.4 How the kernel enforces the promises
+
+| Promise | Kernel implementation |
+|---|---|
+| Never call the model without news | the skill's `prepare` returns `PromptPlan(blocked=True, blocked_status="blocked:no_news")`; the runtime returns before the gateway |
+| Never pay twice for unchanged input | the runtime calls `llm_gate.prompt_fingerprint` and `gate.skip_if_unchanged`; `force=True` bypasses it |
+| Retry failed parses | only `parsed_ok and (has_content or not requires_content)` triggers `gate.record` and the cache write |
+| No invented content on an exhausted budget | the gateway raises `LLMBudgetExceeded` → ledger `budget_exceeded` → return `fallback` |
+| Never cache dirty factors | the skill's `parse` runs the four-layer `services/factor_validation.py` checks; losing all factors yields `has_content=False` |
+| Never fabricate institutional data | the `market_summary` skill's `parse` calls `claim_guard.sanitize_institution_claims` |
+| Traceability | every run is appended to `harness_runs.jsonl` with its `generation`; read-only endpoints in 3.5 |
+
+### 3.5 Generations and read-only observation endpoints
+
+- **Generation**: `gen-<16hex>` is the content hash of the skill list + tool list + each skill's
+  prompt digest; change one prompt word and the generation changes.
+- `GET /api/gold/harness`: current generation, skill/tool counts, ledger summary (status mix,
+  calls in the last 24 hours, latest run).
+- `GET /api/gold/harness/skills`: skill manifest with each skill's `manifest_entry`.
+- `GET /api/gold/harness/runs?limit=20`: recent runs (`limit` 1–200).
+- All three are read-only: no model calls, no ledger writes.
+
+### 3.6 Adding a skill
+
+1. Add a module in `app/harness/skills/` defining `SPEC = SkillSpec(...)` and implementing `prepare / parse / fallback`;
+2. for new data, register a tool in `tools.py` first (tools are read-only and unit-testable);
+3. register it in `register_builtin_skills` in `skills/__init__.py`;
+4. the new generation includes it automatically and `/api/gold/harness/skills` shows it — no runtime, router or scheduler changes.
+
+### 3.7 Behaviour on a cache miss
+
+`GET .../xxx-ai` **never** calls the model when the cache is empty: it returns the empty-shape
+default and triggers one background analysis, with `metadata.status = "analyzing"` in the
+response. Only `POST .../refresh` or scheduled jobs make real model calls. The frontend uses a
+single line of copy to distinguish "real analysis" from "default content".
+
+### 3.8 Analysis input and deterministic validation
+
+News and price context are assembled into one shared "analysis input packet" by
+`services/analysis_input.py` (`build_analysis_input`: `news_items` / `news_block` / `price` /
+capability statement); bullish/bearish factors, institutional views, investment advice and the
+market summary consume the same entry. Every prompt states explicitly "single turn, no web,
+no tools; say so when data is missing" so the model does not fill numbers from memory.
+Factors returned by the model also pass the deterministic structure checks in
+`services/factor_validation.py`: at most 5 items, dedupe by id/title, ids must be in the allowed
+set, numbers in the body must appear in the reference news (best effort). Failing factors are
+dropped whole; if all are dropped the result degrades to the empty structure and no half-dirty
+data is written to cache or database.
 
 ---
 
 ## 4. LLM integration
 
-Every client must be constructed through `app/services/llm_provider.py`; this is the **only exit**.
-To switch provider, endpoint or model, change only `config.py` or `.env`.
+Every client must be constructed by `app/services/llm_provider.py`, the **only client factory**;
+every real model call must go through `ModelGateway` in `app/harness/gateway.py`, the **only call
+entry** (skills never hold a client; `ctx.llm` in the runtime exists for test injection only).
+Changing provider, endpoint or model means editing `config.py` or `.env`.
 
-Key design points:
+Key points:
 
-- **httpx clients are passed explicitly** (`http_client` + `http_async_client`; `trust_env` is
-  controlled by `LLM_TRUST_ENV`). If the host sets a SOCKS proxy or has `[::1]` in `NO_PROXY`,
-  httpx raises during **construction**; `ChatOpenAI` prepares both a sync and an async client, so
-  supplying only the sync one still builds a default async client and reads the environment. The
-  exception is swallowed by the layer above and replaced with defaults, which shows up as "the page
-  has analysis content, but not a single model call ever happened".
-- **The `web_search` tool is off by default**: it is a MiMo plugin-style capability (not a generic
-  OpenAI one) and requires the endpoint to have it enabled plus an explicit
-  `LLM_SEARCH_ENABLED=true`; otherwise it returns
-  `HTTP 400 · web search tool found in the request body, but webSearchEnabled is false`
-  (measurements in `scripts/smoke_llm.py`). When search is unavailable the system falls
-  back to the database and RSS, and **never fabricates data**.
+- **Explicit httpx clients** (`http_client` + `http_async_client`, `trust_env` controlled by
+  `LLM_TRUST_ENV`). If the host sets a SOCKS proxy or `NO_PROXY` contains `[::1]`, httpx raises
+  during **construction**; `ChatOpenAI` prepares both sync and async clients, so passing only the
+  sync one still builds a default async client that reads the environment. The exception used to
+  be swallowed by the caller and replaced with defaults, showing "analysis on the page" while
+  no model was ever called.
+- **`web_search` stays off by default**: it is a MiMo plugin feature (not a generic OpenAI
+  capability) that must be enabled on the endpoint and with `LLM_SEARCH_ENABLED=true`; when it
+  is not enabled the endpoint returns `HTTP 400 · web search tool found in the request body, but
+  webSearchEnabled is false` (measured in `scripts/smoke_llm.py`). Search failure falls back to
+  database and RSS — **no fabricated data**.
+- **Call gates (`services/llm_gate.py`)**: both valves serve one purpose — paid calls are only
+  spent where there is new information. The Harness runtime enforces them before the gateway.
+  1. **Input fingerprint**: volatile values explicitly declared by the caller (`PromptPlan.volatile`,
+     such as the `current_time` each service puts into its prompt) are replaced with placeholders
+     and hashed (sha256). If the fingerprint matches the last **successful output** and the cache
+     is alive → reuse the cache, no model call. A fingerprint is recorded only after a successful
+     parse with content; failures are retried next time. `force=True` (an explicit `POST .../refresh`)
+     bypasses the gate; the scheduler's `refresh_analysis_sync` is gated by default.
+  2. **Daily budget**: `config.LLM_DAILY_CALL_BUDGET` (default 200, ≤0 = no cap). Counting happens
+     right before the real `invoke` inside `llm_provider.retry_on_content_filter`, so failures and
+     content-filter retries count too; once exhausted `LLMBudgetExceeded` is raised, the runtime
+     records `budget_exceeded` and returns the skill's `fallback` — **never invented content**.
+
+  State lives in `CACHE_DIR/llm_gate.json` (same directory as CacheManager, git-ignored); dates
+  follow `timeutil.today()`. Processes each read and write their own view, so the budget is a
+  rough cap rather than a billing system — the endpoint's invoice is authoritative. Guards:
+  `tests/unit/test_llm_gate.py` (key pairs `GATE_KEY == Service._ANALYSIS_KEY` aligned with skill
+  `cache_key`), `tests/unit/test_harness.py` (15 runtime and ledger cases).
 
 ---
 
@@ -143,34 +253,35 @@ Key design points:
 
 Two levels, implemented in `services/cache_manager.py`:
 
-| Level | Location | Notes |
+| Level | Where | Notes |
 |---|---|---|
-| In-memory | in-process dict | the fastest; not shared across processes |
-| File | `CACHE_DIR/*.json` | atomic write (temp file + rename); still hit after a restart |
+| Memory | in-process dict | fastest; not shared across processes |
+| File | `CACHE_DIR/*.json` | atomic write (temp file + rename); survives restarts |
 
-TTLs are defined by two constants (`services/cache_manager.py`):
+TTL is defined by two constants (`services/cache_manager.py`):
 
 | Constant | Value | Purpose |
 |---|---|---|
 | `AI_ANALYSIS_CACHE_TTL` | 7200 (2 hours) | the five AI analysis results |
-| `REALTIME_PRICE_CACHE_TTL` | 30 | real-time quotes (the cache for "fetch one external quote") |
+| `REALTIME_PRICE_CACHE_TTL` | 30 | real-time quotes (cache for one external quote fetch) |
 
-**The analysis cache must be >= the scheduler's refresh interval.** When the cache expires, **one
-user request triggers one on-demand paid LLM analysis** (see `get_xxx(use_cache=True)` in each
-service), while the scheduler would refresh the same result on `UPDATE_AI_ANALYSIS_CRON` anyway:
+**The analysis cache TTL must be >= the scheduler refresh interval.** When the cache expires,
+**one user request triggers one on-demand paid LLM analysis** (see each service's
+`get_xxx(use_cache=True)`), while the scheduler refreshes the same result on
+`UPDATE_AI_ANALYSIS_CRON` anyway:
 
 ```
-TTL >= refresh interval  ->  by the time it expires the scheduler has almost always written a new result, no extra spend
-TTL <  refresh interval  ->  every cycle triggers one extra paid analysis for nothing
+TTL >= refresh interval  ->  the scheduler has already written fresh results, no extra spend
+TTL <  refresh interval  ->  every cycle pays for one extra analysis
 ```
 
-Institutional predictions used to hard-code **3600** (1 hour) while the scheduler refreshed only
-every **2 hours** — one extra analysis burned every cycle. Now all five services share the same
-constant, and `tests/unit/test_cache_ttl_vs_schedule.py` parses the cron and guards this
-relationship.
+Institutional forecasts once used **3600** (1 hour) while the scheduler refreshed every
+**2 hours** — one wasted analysis per cycle. Now all five services share one constant and
+`tests/unit/test_cache_ttl_vs_schedule.py` parses the cron and guards the relationship.
 
-`CACHE_DIR` is configurable (default `backend/cache`); tests use their own directory. Cache files
-are **not committed** (`.gitignore` ignores them).
+`CACHE_DIR` is configurable (default `backend/cache`), tests use their own directory. The run
+ledger `harness_runs.jsonl` also lives there (append-only, last 400 lines kept). Cache files and
+the ledger are **not committed** (`.gitignore`).
 
 ---
 
@@ -178,128 +289,129 @@ are **not committed** (`.gitignore` ignores them).
 
 | Table | Purpose |
 |---|---|
-| `gold_prices` | gold price OHLC, `date` unique |
+| `gold_prices` | gold OHLC, `date` unique |
 | `dollar_index` | dollar index, `date` unique |
-| `gold_news` | news; `published_at` is indexed |
-| `news_digest_items` | high-authority message-board items (storage-isolated from `gold_news`); `url` is `TEXT` (Google News links exceed 500 chars, and `VARCHAR(500)` makes MySQL reject the whole batch — upgrade old databases with `scripts/migrate_news_digest_url.py`), deduplicated via prefix index 191, `published_at` is indexed |
-| `market_factors` | bullish/bearish factors (separated by `type`) |
-| `institution_views` | institutional views; `as_of_date` / `source` record the date each prediction was last verified and where the lead came from (`web_search` / `news_scan` / `legacy`); upgrading an old database goes through `scripts/migrate_institution_views.py` (adds columns / backfills data only, never deletes rows) |
-| `predictions` | prediction archive written by the quant engine (`services/quant/service.py`): one row per `(model version, horizon, as_of)` — same-day recomputes update in place, a new day appends and older rows are kept; direction, horizon, base price, target price, score, expected return, uncertainty and model version |
-| `factor_observations` | quant factor observations, unique on `(factor_key, obs_date)`; only successful observations are stored, failures are explained in the sync report |
-| `model_evaluations` | walk-forward backtest results (hit rate / benchmark comparison / Brier / per-factor metrics); every evaluation appends one row |
+| `gold_news` | news; `published_at` indexed |
+| `news_digest_items` | high-authority message-board items (storage isolated from `gold_news`); `url` is `TEXT` (Google News links exceed 500 chars in practice, `VARCHAR(500)` failed whole batches on MySQL; old databases migrate with `scripts/migrate_news_digest_url.py`), dedupe via a 191-char prefix index, `published_at` indexed |
+| `market_factors` | bullish/bearish factors (split by `type`) |
+| `institution_views` | institutional views; `as_of_date` / `source` record when each forecast was last verified and where the lead came from (`web_search` / `news_scan` / `legacy`); old databases migrate with `scripts/migrate_institution_views.py` (add columns/backfill only, never deletes rows) |
+| `predictions` | quant engine (`services/quant/service.py`) forecast archive: one row per `(model version, horizon, as-of date)` — recomputed in place on the same day, appended across days; carries direction, horizon, base price, target price, score, expected return, uncertainty and model version |
+| `factor_observations` | quant factor observations, `(factor_key, obs_date)` unique; only successful observations are stored, failures are explained in the sync report |
+| `factor_observation_revisions` | **append-only revision ledger** for factor observations: one row per write (first seen or revised) with `recorded_at` (project timezone). It is what makes rebuilding the panel "as it was visible then" possible (`storage.load_series_as_of`, research bench `--as-of`) and pre-registered verdicts reproducible |
+| `model_evaluations` | walk-forward backtest results (hit rate / benchmark comparison / Brier / per-factor metrics), appended per evaluation |
 
-> `update_logs` has been deleted: nothing wrote to it, read from it or exposed it, and the product
-> direction never listed it as a goal, so it was a purely dead table. Likewise, consistency between
-> `schema.sql` and the models is guarded by `tests/unit/test_schema_matches_models.py` — the two
-> schemas once disagreed on the allowed values of enum columns, and MySQL compares ENUMs
-> case-insensitively, which produced "writes go in, reads do not come out".
+> `update_logs` was deleted: nothing wrote, read or exposed it, and the product direction never
+> listed it as a target — a pure dead table. Likewise, `schema.sql` vs models is guarded by
+> `tests/unit/test_schema_matches_models.py` — the two schemas once disagreed on enum values,
+> and MySQL ENUM comparison is case-insensitive, producing "writes succeed, reads fail".
 
-The engine uses SQLite by default (the single file `backend/goldmind.db`) and also supports MySQL:
-SQLite needs `check_same_thread=False`, and an in-memory database additionally needs `StaticPool`,
-otherwise every connection sees its own separate empty database. Under SQLite, `init_db.py` creates
-tables with the models' `create_all`; under MySQL it creates the database first and then runs
-`schema.sql`.
+The engine defaults to SQLite (single file `backend/goldmind.db`) and also supports MySQL:
+SQLite needs `check_same_thread=False` and in-memory DBs need `StaticPool`, otherwise each
+connection sees its own empty database. `init_db.py` uses model `create_all` on SQLite and only
+on MySQL first creates the database and then runs `schema.sql`.
 
-> Tests run against in-memory SQLite by default; to verify MySQL, use the
-> `GOLDMIND_TEST_DATABASE_URL` switch in `conftest.py` to run the same suite again (point it at a
-> separate test database; the cases truncate every table). The two differ in enum storage, JSON
-> columns and string case comparison.
+> Tests default to in-memory SQLite; to verify MySQL, point `conftest.py`'s
+> `GOLDMIND_TEST_DATABASE_URL` switch at a dedicated test database and run the same suite again
+> (the tests clear all tables). The two differ in enum storage, JSON columns and string case
+> comparison.
+>
+> **Hard guard** (added after the 2026-10-02 incident): the database name in that URL must
+> contain `test` (same for SQLite files), otherwise the tests refuse to run at import time and
+> name the database — the cases call `drop_all`, and the incident was exactly this URL pointing
+> at the development database `gold_analysis`, wiping 9 business tables in one session.
+> Implementation: `backend/tests/safety.py`.
 
 ---
 
 ## 7. Configuration
 
-Every configuration item lives in `app/config.py` and can be overridden directly with environment
-variables. Commonly used items:
+All settings live in `app/config.py` and can be overridden by environment variables. Common ones:
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DATABASE_URL` | `sqlite:///backend/goldmind.db` | a single-file SQLite database by default, zero install; can also point at MySQL (optional, not exercised in this repository) |
-| `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | — (you must fill these in) | LLM access; any OpenAI-compatible endpoint, configured only when all three are set |
-| `LLM_MAX_TOKENS` | `8192` | Per-call output cap, shared by the model's thinking and its answer |
-| `LLM_SEARCH_ENABLED` | `false` | Plugin-style web-search switch (no effect until the endpoint enables it) |
-| `LLM_TRUST_ENV` | `false` | whether to read the host's proxy environment variables |
-| `CACHE_DIR` | `backend/cache` | file cache directory |
+| `DATABASE_URL` | `sqlite:///backend/goldmind.db` | single-file SQLite by default, zero install; can point at MySQL (optional, not exercised by this repo) |
+| `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | — (must be filled) | LLM access; any OpenAI-compatible endpoint, configured only when all three are set |
+| `LLM_MAX_TOKENS` | `8192` | per-call output cap shared by reasoning and answer |
+| `LLM_DAILY_CALL_BUDGET` | `200` | daily model-call budget (≤0 = no cap); once spent, skills degrade to "temporarily unavailable" |
+| `LLM_SEARCH_ENABLED` | `false` | plugin-style web-search switch (ineffective unless enabled on the endpoint) |
+| `LLM_TRUST_ENV` | `false` | whether to read host proxy environment variables |
+| `CACHE_DIR` | `backend/cache` | file cache directory (holds gate state and the `harness_runs.jsonl` run ledger) |
 | `NEWS_RSS_SOURCES` | four built-in sources | format `name\|URL,name\|URL` |
-| `NEWS_DIGEST_SOURCES` | 13 built-in high-authority sources | message-board source pool, format `name\|URL\|tier\|relevance`; empty means the built-in defaults |
-| `NEWS_TRANSLATE_ENABLED` | `true` | Chinese translation for digest items; turning it off means no LLM call at all (the page shows English plus the reason) |
-| `NEWS_TRANSLATE_BATCH` | `30` | Items per translation batch (= the number visible across the three windows); whatever is left is picked up next round |
-| `CORS_ALLOW_ORIGINS` | local development addresses | do not put `*` in it |
-| `RATE_LIMIT_PER_MINUTE` | `60` | per-IP cap for regular endpoints |
+| `NEWS_DIGEST_SOURCES` | 13 built-in high-authority sources | message-board pool, format `name\|URL\|tier\|relevance`; empty uses the built-in default pool |
+| `NEWS_TRANSLATE_ENABLED` | `true` | message-board Chinese translation switch; off means no LLM call at all (page shows English + reason) |
+| `NEWS_TRANSLATE_BATCH` | `30` | max items per translation batch (= visible items across three windows); leftovers continue next round |
+| `CORS_ALLOW_ORIGINS` | local dev origins | never `*` |
+| `RATE_LIMIT_PER_MINUTE` | `60` | per-IP cap for ordinary endpoints |
 | `RATE_LIMIT_AI_PER_MINUTE` | `6` | cap for endpoints that call the LLM |
 | `SCHEDULER_ENABLED` | `true` | master switch for scheduled tasks |
-| `SCHEDULER_TIMEZONE` | `Asia/Shanghai` | **the single time zone convention for the whole project**, see below |
+| `SCHEDULER_TIMEZONE` | `Asia/Shanghai` | **the single timezone policy for the whole project**, see below |
 
-### Time zone convention
+### Timezone policy
 
-`SCHEDULER_TIMEZONE` is not just the cron time zone; it is **the time convention of the entire
-project**:
+`SCHEDULER_TIMEZONE` is not just the cron timezone; it is **the project's time policy**:
 
-> Data is converted into it the moment it enters the system, and converted back only when it
-> leaves.
+> Data is converted to it the moment it enters the system, and converted back only when it leaves.
 
-This rule is not design fastidiousness — it was forced by two real incidents, and both only showed
-up under particular deployments:
+This rule is not perfectionism — two real incidents forced it, both visible only in certain
+deployments:
 
 | Incident | Symptom |
 |---|---|
-| A scheduled task used `datetime.now().date()` for "today" | cron fires in UTC+8 but the container defaults to UTC, so the same quote was recorded as **the previous day** inside Docker |
-| RSS's `published_parsed` is UTC and was stored directly with `datetime(*parsed[:6])` | the database stored UTC wall-clock time but read it back as local time, so the **"last 24 hours" window actually covered about 32 hours** |
+| A scheduled task took "today" via `datetime.now().date()` | cron fired in UTC+8, the container defaulted to UTC, and the same quote was recorded on **the previous day** in Docker |
+| RSS `published_parsed` is UTC and was stored via `datetime(*parsed[:6])` | the DB held UTC wall time while reads assumed local time — the "last 24 hours" window actually covered **about 32 hours** |
 
-The same root cause showed up once more: the frontend used
-`new Date().toISOString().split('T')[0]` for "today", which is a **UTC date** — between 00:00 and
-08:00 in UTC+8 it returns yesterday, and the real-time dollar index silently stops updating.
+The same root cause appeared in the frontend: `new Date().toISOString().split('T')[0]` gives a
+**UTC date** — between 00:00 and 08:00 UTC+8 it returns yesterday and the real-time dollar index
+silently stopped updating.
 
-Ready-made entry points (do not invent new ones):
+Existing entry points (do not invent new ones):
 
-| What you need | What to use |
+| Need | Use |
 |---|---|
-| The backend wants "now" / "today" | `app.scheduler.scheduler_now()` / `scheduler_today()` |
-| An external timestamp (the UTC struct_time from RSS) | `app.services.news_service.to_local_naive()` |
-| The trading day a data source reports (a string) | `app.scheduler.parse_source_date()` |
-| The frontend needs to tell whether something is "today" | **do not compute it yourself** — use the trading-day field the backend provides (such as `DollarRealtime.date`) |
+| backend "now" / "today" | `app.scheduler.scheduler_now()` / `scheduler_today()` |
+| external timestamps (RSS UTC struct_time) | `app.services.news_service.to_local_naive()` |
+| source-reported trading date (string) | `app.scheduler.parse_source_date()` |
+| frontend "is this today" | **do not compute it** — use the trading-date field the backend sends (e.g. `DollarRealtime.date`) |
 
-Forbidden: using `datetime.now().date()` for "today", `datetime.utcnow()`, or
-`new Date().toISOString()` for a date. Tests construct scenarios from fixed instants instead of
-depending on the clock when the tests run — this machine is in UTC+8, and many time zone bugs are
-**impossible to catch** here.
+Forbidden: `datetime.now().date()` for "today", `datetime.utcnow()`,
+`new Date().toISOString()` for dates. Tests must build scenarios from fixed instants, never from
+the wall clock — this machine is UTC+8, where many timezone bugs **cannot be reproduced**.
 
 ### Price basis and refresh time (as-of)
 
-The same "gold price" does not mean the same thing everywhere on the page, so the basis names and
-their Chinese labels are defined exactly once in `app/services/price_basis.py` (`realtime` quote /
-`close` daily close / `quant_basis` quant benchmark). Since 2026-10-03 a second rule applies:
-**a price and its refresh time are always served together, from the same instant**.
+The same "gold price" has different bases on the page; basis names and Chinese labels are
+defined once in `app/services/price_basis.py` (`realtime` live quote / `close` daily close /
+`quant_basis` quant base). Since 2026-10-03 a second rule applies: **a price and its refresh
+time must ship from the same source and instant**.
 
-- Six places show the international gold price: the sidebar brief, the market section and its quote
-  block, "current price" in today's conclusion, the degraded strategy snapshot, the quant "base
-  price", and the fair-value "market price".
-- The backend exposes each price's **own** as-of: `price_as_of` on `GET /api/gold/stats` (taken from
-  the quote itself); `price_as_of` / `price_basis` / `price_basis_label` / `price_source` on
-  `GET /api/analysis/market-summary-ai` (written together with `current_price` through the same
-  `_apply_price_meta` in **all three response branches** — swapping the number while keeping a stale
-  timestamp is more misleading than showing no time at all); `as_of` / `basis` / `basis_label` /
-  `source` on the degraded investment-advice snapshot (the window's closing price); and the
-  prediction `as_of` plus `price_basis` (the last point of `gold_close`, which the API already had).
-- **When no price is available all four fields are `null`** and the page says "gold price refresh
-  time unknown (not returned by the backend)" — a "just now" conjured from `datetime.now()` or the
-  browser clock is not allowed.
-- The frontend wording is assembled in one component
-  (`app/src/components/GoldPriceAsOf.vue`), referenced by all six places.
-- Guards: `backend/tests/unit/test_price_asof_exposure.py` (the three branches write the same
-  fields, missing values stay null, and basis labels come only from `price_basis`) and
-  `app/src/components/__tests__/GoldPriceAsOf.test.ts`.
+- Six places show the international gold price: the sidebar brief, the market section and quote
+  block, the verdict's "current price", the strategy fallback snapshot, the quant forecast base
+  price, and the fair-value "market price".
+- The backend gives each place **its own** as-of:
+  `GET /api/gold/stats`'s `price_as_of` (from the quote itself),
+  `GET /api/analysis/market-summary-ai`'s `price_as_of` / `price_basis` /
+  `price_basis_label` / `price_source` (written through one `_apply_price_meta` in **all three
+  response branches** — new numbers with a stale timestamp mislead more than no timestamp),
+  the strategy fallback snapshot's `as_of` / `basis` / `basis_label` / `source` (the last daily
+  close of the window), and the quant forecast's `as_of` / `price_basis` (last `gold_close` point,
+  already present).
+- **When no price is available all four fields are `null`**, and the page says "gold price refresh
+  time unknown (backend did not return it)" — never fabricate "just now" from `datetime.now()` or
+  the frontend clock.
+- Frontend wording is defined in one component (`app/src/components/GoldPriceAsOf.vue`) used in six places.
+- Guards: `backend/tests/unit/test_price_asof_exposure.py` (same fields in three branches, null
+  when missing, labels only from `price_basis`), `app/src/components/__tests__/GoldPriceAsOf.test.ts`.
 
 ---
 
-### The query-parameter contract
+### Query-parameter contract
 
-**Nothing guarantees that parameter names match between the frontend and the backend**: the type
-system does not cover URL strings, and FastAPI **silently ignores** query parameters that were never
-declared. That is how one was missed in round 19:
+Nothing guarantees parameter-name agreement between frontend and backend: the type system
+cannot see URL strings, and FastAPI **silently ignores** undeclared query parameters. Round 19
+missed exactly one:
 
 ```ts
-`/api/gold/prices/correlation?days=${days}`   // the frontend was sending this all along
+`/api/gold/prices/correlation?days=${days}`   // the frontend always sent it
 ```
 
 ```python
@@ -307,35 +419,35 @@ async def get_correlation_data(limit: int = Query(...), include_realtime: bool =
 #                                            ^ days was never declared
 ```
 
-`days=30` / `days=5` / `days=365` / passing nothing all returned exactly the same thing. The same
-handler had earlier been fixed for `limit` (declared, validated, never used) — both times the two
-ends of the parameter contract each wrote their own version, and neither side raised an error.
+As a result `days=30` / `days=5` / `days=365` / omitted all returned the same thing. The same
+handler had earlier fixed `limit` (declared, validated, never used) — both were "each side wrote
+its own half of the contract" with no error on either side.
 
-Hence two rules:
+So two rules:
 
-| Direction | Requirement | Who guards it |
+| Direction | Requirement | Guard |
 |---|---|---|
-| What the frontend sends | the endpoint must declare it | `tests/unit/test_api_params_contract.py` |
-| What the endpoint declares | the function body must actually use it | same as above |
+| frontend sends | the endpoint must declare it | `tests/unit/test_api_params_contract.py` |
+| endpoint declares | the function body must actually use it | same |
 
-This guard only ensures the **names line up**; "the parameter really changes behaviour" is the job
-of each endpoint's own behaviour tests (such as `test_correlation_days_actually_filters`).
+The guard only checks **names match**; "the parameter actually changes behaviour" is covered by
+per-endpoint behaviour tests (e.g. `test_correlation_days_actually_filters`).
 
 ---
 
 ## 8. Scheduled tasks
 
-`app/scheduler.py`, APScheduler, time zone `Asia/Shanghai`:
+`app/scheduler.py`, APScheduler, timezone `Asia/Shanghai`:
 
 | Task | Default cron | Notes |
 |---|---|---|
-| Update gold prices | `30 6 * * *` | daily at 06:30, skipped on weekends |
-| Update the dollar index | same as gold prices | |
-| Update news | even hours | RSS fetch |
-| Update the message digest | `25 * * * *` | full crawl of the message board's high-authority sources (scoring makes no LLM calls) plus one batch of Chinese translation (a single chat call, see section 12) |
-| Update AI analysis | even hours | runs the 4 analysis services in sequence |
-| Sync quant factors | `15 */2 * * *` | each source skips fetches that are not due yet, at its own cadence (`QUANT_ENABLED=false` turns it all off) |
-| Recompute quant predictions | `45 */2 * * *` | recomputes the 1 / 5 / 20 / 60 / 250 trading-day predictions; backtests are throttled to 24 hours |
+| Update gold price | `30 6 * * *` | daily 06:30, skipped on weekends |
+| Update dollar index | same as gold | |
+| Update news | even hours | RSS crawl |
+| Update message digest | `25 * * * *` | full crawl of the message board (high-authority sources, scoring calls no LLM) + one batch of Chinese translation (one chat call, see section 12) |
+| Update AI analysis | even hours | run the 4 analysis services in order |
+| Sync quant factors | `15 */2 * * *` | each source skips fetches not yet due (`QUANT_ENABLED=false` disables all) |
+| Recompute quant forecasts | `45 */2 * * *` | recompute 1 / 5 / 20 / 60 / 250 trading-day forecasts; backtest throttled to 24 hours |
 
 ---
 
@@ -343,49 +455,50 @@ of each endpoint's own behaviour tests (such as `test_correlation_days_actually_
 
 Middleware in `app/main.py`, implemented in `app/utils/rate_limit.py`:
 
-- **Rate limiting**: a sliding window per client IP; regular endpoints and endpoints that call the
-  LLM are counted separately, and the latter has a stricter cap. `/health` is not rate-limited.
-  Expired keys are cleaned up, so memory does not grow without bound.
-- **CORS**: an explicit origin list; if `*` appears among the origins, the middleware forces
-  credentials off.
-- **Failure propagation** (hardened on 2026-10-02):
-  - Missing databases/tables (MySQL 1146/1049, SQLite `no such table`) are translated into a
-    **503 + `python init_db.py` guidance** instead of a bare 500; startup runs a schema self-check
-    and logs an ERROR when tables are missing. Other SQL errors still surface as 500 and are not
-    masked by that guidance.
-  - The frontend retries idempotent GETs on **429 / 5xx / network errors** with exponential backoff
-    (±25% jitter), at most 3 attempts; 429 prefers `Retry-After` (then body `retry_after`).
+- **Rate limit**: sliding window per client IP; ordinary endpoints and "calls the LLM" endpoints
+  are counted separately, the latter stricter. `/health` is exempt. Expired keys are pruned so
+  memory stays bounded.
+- **CORS**: explicit origin list; if `*` appears among origins the middleware disables credentials.
+- **Failure propagation** (hardened 2026-10-02):
+  - Missing database/table (MySQL 1146/1049, SQLite `no such table`) is translated into
+    **503 + a `python init_db.py` repair hint** instead of a raw 500; a schema self-check at
+    startup logs ERROR for missing tables. Other SQL errors stay 500 and are not masked by the hint.
+  - The frontend retries idempotent GETs on **429 / 5xx / network errors** with exponential
+    backoff (±25% jitter), up to 3 attempts; 429 prefers `Retry-After` (then body `retry_after`).
     `POST` and `GET ...?refresh=true` are never retried — they may trigger a paid LLM call.
-  - In-flight GETs for the same URL are merged into one request (StrictMode double-mount and
-    polling/manual-refresh collisions no longer double the request rate); dashboard polling runs
-    every 30 s, pauses while `document.hidden`, and catches up immediately on return.
+  - In-flight GETs to the same URL are coalesced (StrictMode double mounts, polling and manual
+    refresh colliding no longer double the request count); dashboard polling runs on a 30-second
+    cadence, pauses when `document.hidden`, and refreshes immediately when visible again.
 
-> This project has **no authentication**. For a public deployment, add access control at the
-> reverse proxy; otherwise anyone can trigger the `/refresh` endpoints, which consume LLM quota.
+> There is **no general authentication**, only an optional refresh gate (2.0.2 item 20): with
+> `REFRESH_TOKEN` set, every `POST .../refresh` must carry the `X-Refresh-Token` header
+> (`app/utils/refresh_auth.py`, compared with `secrets.compare_digest`; missing or wrong is 401
+> before any side effect); unset means the old behaviour. Other endpoints still need access
+> control at the reverse proxy — this gate only protects the refresh entry points that "spend
+> money / reach the internet".
 
 ---
 
 ## 10. Deployment
 
-**The documented reproduction path is local SQLite** (see "Quick Start" in `README.md`): no database
-server and no containers — `python init_db.py` creates `backend/goldmind.db` and the tables.
+**The documented reproduction path is local SQLite** (see "Quick start" in `README.md`): no
+database server, no containers; `python init_db.py` creates `backend/goldmind.db` and its tables.
 
-The repository still keeps optional MySQL / container assets, **not exercised by this round's gate**:
+The optional MySQL / container assets remain in the repo and are **not exercised by this
+round's gate**:
 
-- `docker-compose.yml` starts three containers: `mysql` / `backend` / `frontend`(nginx); the backend
-  entrypoint waits for the database, runs `init_db.py` and then starts uvicorn, while the frontend's
-  nginx reverse-proxies `/api/` and `/health` to the backend and LLM credentials come from
-  `backend/.env` (`LLM_*`)
-- On first start, MySQL executes `backend/schema.sql` (mounted read-only as
-  `/docker-entrypoint-initdb.d/01-schema.sql`): the script only contains
-  `CREATE TABLE IF NOT EXISTS` and **no CREATE DATABASE / USE** (hardcoding the database name would
-  break the configuration); the mysql image selects the database from `MYSQL_DATABASE` before
-  running it, so the script can run repeatedly
+- `docker-compose.yml` starts three containers: `mysql` / `backend` / `frontend`(nginx); the
+  backend entry waits for the database, runs `init_db.py`, then starts uvicorn; nginx proxies
+  `/api/` and `/health` to the backend; LLM credentials come from `backend/.env` (`LLM_*`)
+- MySQL's first start runs `backend/schema.sql` (read-only mount at
+  `/docker-entrypoint-initdb.d/01-schema.sql`): the script only contains `CREATE TABLE IF NOT EXISTS`
+  and **no CREATE DATABASE / USE** (a hard-coded database name would break configuration); the
+  mysql image selects the database from `MYSQL_DATABASE` before running it, so it is repeatable
 
-> To switch to a local MySQL, write `DATABASE_URL` in `backend/.env` and run `python init_db.py`
-> (the MySQL path creates the database and then executes `schema.sql`). The behavioural differences
-> between the two MySQL paths and the SQLite default (ENUM storage, string case comparison,
-> transaction semantics) are known; run the full gate via `GOLDMIND_TEST_DATABASE_URL` first.
+> For a local MySQL, set `DATABASE_URL` in `backend/.env` and run `python init_db.py` (the MySQL
+> path creates the database, then runs `schema.sql`). The known behavioural differences between
+> both MySQL paths and the default SQLite path (enum storage, string case, transaction semantics)
+> are documented; before going live run the full suite once with `GOLDMIND_TEST_DATABASE_URL`.
 
 ---
 

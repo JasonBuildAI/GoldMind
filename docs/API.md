@@ -38,6 +38,9 @@
 | `GET` | `/api/gold/factors` | 获取已入库的市场因子，可按类型过滤。 |
 | `GET` | `/api/gold/factors/bearish` | 获取看跌因子（直接读数据库，不做 AI 分析）。 |
 | `GET` | `/api/gold/factors/bullish` | 获取看涨因子（直接读数据库，不做 AI 分析）。 |
+| `GET` | `/api/gold/harness` | Harness 运行时总览：当前代际（技能 / 工具清单与内容哈希）、运行账本汇总与门控快照（只读，不调用模型）。 |
+| `GET` | `/api/gold/harness/runs` | Harness 最近运行记录（新的在前）：状态、耗时、调用次数、指纹与失败原因（只读，不调用模型）。 |
+| `GET` | `/api/gold/harness/skills` | Harness 技能清单：每个分析能力的 id、版本、依赖工具、门控开关与提示词摘要（只读，不调用模型）。 |
 | `GET` | `/api/gold/institution-predictions-ai` | 获取AI分析的机构预测 |
 | `POST` | `/api/gold/institution-predictions-ai/refresh` | 手动刷新机构预测分析 （**会调用 LLM**，限流更严） |
 | `GET` | `/api/gold/institutions` | 获取已入库的机构观点。 |

@@ -36,15 +36,20 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.analysis import InstitutionView
+from app.harness.contracts import HarnessContext
+from app.harness.registry import get_runtime
+from app.harness.skills._templates import INSTITUTION_PROMPT_TEMPLATE
+from app.harness.skills.institution_predictions import (
+    INSTITUTION_KEYWORDS,
+    InstitutionPredictionsSkill,
+    default_predictions,
+    select_news_for_institutions,
+)
 from app.services.ai_payload import with_last_updated
 from app.services.analysis_input import build_analysis_input, load_analysis_news
 from app.services import llm_gate
 from app.services.cache_manager import CacheManager, AI_ANALYSIS_CACHE_TTL
-from app.services.llm_provider import (
-    describe_completion,
-    get_chat_llm,
-    invoke_with_retries,
-)
+from app.services.llm_provider import get_chat_llm
 from app.services.news_service import format_news_for_prompt
 from app.services.single_flight import single_flight
 from app.services.web_search_service import get_web_search_service
@@ -306,13 +311,8 @@ def build_summary_from_institutions(
     )
 
 
-# 命中这些关键词的「较早新闻」会被追加进预选（机构名 / 目标价语义）。
-_INSTITUTION_KEYWORDS: Tuple[str, ...] = (
-    "高盛", "瑞银", "摩根士丹利", "花旗",
-    "goldman", "ubs", "morgan", "citi",
-    "目标价", "目标价格", "上调", "下调",
-    "price target", "target price", "forecast",
-)
+# 机构相关关键词与新闻预选函数的唯一定义在 harness 技能模块（这里保留别名兼容旧引用）。
+_INSTITUTION_KEYWORDS: Tuple[str, ...] = INSTITUTION_KEYWORDS
 
 
 # 输入指纹门控的键：必须与 Service._ANALYSIS_KEY 一致（守卫逐对断言）。
@@ -327,62 +327,8 @@ class InstitutionPredictionAnalyzer:
         self.web_search_service = get_web_search_service()
         # 输入未变时跳过重算、直接复用 Service 写的同一份缓存（同 key、同 TTL）。
         self.cache = CacheManager(GATE_KEY, ttl=AI_ANALYSIS_CACHE_TTL)
-        self.prompt_template = """你是一位专业的金融市场数据分析师，专注于追踪华尔街顶级投行对黄金价格的预测。
-
-{capability_note}
-
-你的任务是从下面的新闻材料中**提取**以下四家机构对黄金的**最近一次可核实**预测：
-1. 高盛 (Goldman Sachs)
-2. 瑞银 (UBS)
-3. 摩根士丹利 (Morgan Stanley)
-4. 花旗 (Citi)
-
-以下是最近 {lookback_days} 天内收集的黄金相关新闻资讯（含较早的机构相关条目）：
-{news_content}
-
-要求：
-- 允许使用窗口内**较早发布**的新闻 —— 要的是每家机构最近一次可核实的记录，不是「今天有没有新研报」；
-- 每家的 target_price 必须来自检索到的内容，找不到就把 target_price 置为 null、
-  reasoning 写「暂无最新预测」，**不要**凭印象替它编一个目标价；
-- as_of 取该条预测的新闻时间戳（YYYY-MM-DD）；无法确定就留空字符串，不要猜一个日期。
-
-对每家机构请提供：
-1. **目标价格** - 具体的美元价格（数字）
-2. **时间框架** - 如"2026年底"、"2026年9月"、"2026年中"、"长期展望"等
-3. **评级** - bullish(看涨) / bearish(看跌) / neutral(中性)
-4. **核心理由** - 一句话总结该机构的主要观点
-5. **关键要点** - 4个支撑该预测的核心论据
-6. **as_of** - 该预测最近一次被核实/发布的日期（YYYY-MM-DD，取自新闻时间戳；无法确定留空）
-
-请严格按照以下 JSON 结构返回（下面是**结构骨架**，方括号里是字段含义；
-不要照抄任何数字，target_price 必须是你从检索到的内容里得到的真实数字）：
-
-{{
-    "institutions": [
-        {{
-            "name": "机构全名，如 高盛 (Goldman Sachs)",
-            "logo": "机构缩写，如 GS",
-            "rating": "bullish 或 bearish 或 neutral",
-            "target_price": 该机构的目标价（美元，数字；没有就 null）,
-            "timeframe": "该目标价对应的时间框架",
-            "reasoning": "该机构核心理由（一句话）",
-            "key_points": ["要点1", "要点2", "要点3", "要点4"],
-            "as_of": "YYYY-MM-DD 或空字符串"
-        }}
-    ],
-    "analysis_summary": "四家机构预测的汇总（一句话）。必须写明：这是最近 {lookback_days} 天内各家机构最近一次可核实记录的汇总，可能是较早发布的预测。",
-    "last_updated": "{current_time}"
-}}
-
-注意事项：
-1. 必须返回有效 JSON
-2. rating 只能是：bullish, bearish, neutral
-3. target_price 必须是数字（美元）或 null
-4. **如果检索内容里没有某家机构的预测，就把该机构的 target_price 置为 null、
-   reasoning 写「暂无最新预测」，不要凭印象替它编一个目标价。**
-   编造的机构目标价比缺一条更糟 —— 见 docs/00-产品方向.md 第四节。
-5. key_points 数组应包含 4 个具体要点；确实没有预测时可给空数组。
-"""
+        # 提示词模板的唯一真源在 app.harness.skills._templates（保留属性名兼容旧引用）
+        self.prompt_template = INSTITUTION_PROMPT_TEMPLATE
 
     @property
     def llm(self):
@@ -410,31 +356,10 @@ class InstitutionPredictionAnalyzer:
         recent_limit: int = 15,
         keyword_limit: int = 15,
     ) -> List[Dict[str, Any]]:
-        """最近 15 条 + 最多 15 条命中机构名/目标价关键词的较早条目。
-
-        窗口从 24 小时放宽到 30 天后，条目可能上百条。全喂给模型既贵又容易
-        让关键研报淹没在行情快讯里；只取「最近一批 + 机构相关的一批」，
-        窗口长度由提示词显式说明。
-        """
-        if not news:
-            return []
-
-        ordered = sorted(
-            news, key=lambda item: item.get("published_at") or datetime.min, reverse=True
+        """最近 15 条 + 最多 15 条命中机构名/目标价关键词的较早条目（实现见技能模块）。"""
+        return select_news_for_institutions(
+            news, recent_limit=recent_limit, keyword_limit=keyword_limit
         )
-        selected: List[Dict[str, Any]] = list(ordered[:recent_limit])
-
-        extra = 0
-        for item in ordered[recent_limit:]:
-            if extra >= keyword_limit:
-                break
-            text = f"{item.get('title') or ''} {item.get('summary') or ''}".lower()
-            if not any(keyword in text for keyword in _INSTITUTION_KEYWORDS):
-                continue
-            selected.append(item)
-            extra += 1
-
-        return selected
 
     def fetch_news_from_web(self) -> List[Dict[str, Any]]:
         """从网络获取最新新闻（当数据库为空时使用）"""
@@ -494,88 +419,23 @@ class InstitutionPredictionAnalyzer:
     def _analyze_with_traditional_llm(
         self, db: Session, *, force: bool = False
     ) -> Dict[str, Any]:
-        """使用传统 LLM 分析（备用方案）。
+        """传统 LLM 分析路径：交给 harness 运行时统一执行。
 
-        窗口内的新闻先经 `_select_news_for_institutions` 预选；一条都没有时
-        **不调用 LLM**，直接返回空结构（红线 1：没有依据就不让模型凭记忆编）。
+        窗口新闻由技能通过 ``news_window`` 工具读取并预选；一条都没有时在
+        调用模型前就返回空结构（红线 1：没有依据就不让模型凭记忆编）。
+        输入指纹门控、模型调用、解析校验与运行账本由运行时统一负责。
         """
-        window_days = self.lookback_days
-        packet = build_analysis_input(
-            db, news_hours=window_days * 24, include_prices=False
+        ctx = HarnessContext(
+            skill_id=GATE_KEY,
+            db=db,
+            llm_factory=lambda: self.llm,
+            cache=self.cache,
+            params={
+                "lookback_days": self.lookback_days,
+                "web_news_fetcher": self.fetch_news_from_web,
+            },
         )
-        selected = self._select_news_for_institutions(packet.news_items)
-
-        if selected:
-            news_content = format_news_for_prompt(selected, limit=30)
-        else:
-            # 数据库没有新闻，尝试从网络获取
-            web_news = self.fetch_news_from_web()
-            if web_news:
-                news_content = format_news_for_prompt(web_news)
-            else:
-                # 没有任何新闻可依据 —— 不调 LLM，直接返回空（红线第 1 条）
-                logger.warning(
-                    f"[InstitutionPrediction] 最近 {window_days} 天内没有任何新闻，"
-                    "不调用 LLM（没有依据可分析）"
-                )
-                return self.get_default_predictions()
-
-        # 构建prompt并调用LLM
-        current_time = timeutil.now_str()
-        prompt = self.prompt_template.format(
-            news_content=news_content,
-            capability_note=packet.capability_note,
-            current_time=current_time,
-            lookback_days=window_days,
-        )
-
-        # 输入指纹门控（2.0.2 第 19 条）：prompt 里只有 current_time 是易变的。
-        fingerprint = llm_gate.prompt_fingerprint(prompt, volatile=(current_time,))
-        if not force:
-            skipped = llm_gate.gate.skip_if_unchanged(GATE_KEY, fingerprint, self.cache)
-            if skipped is not None:
-                return skipped
-
-        try:
-            response = invoke_with_retries(self.llm, prompt)
-
-            # 解析JSON响应
-            parsed_ok = True
-            try:
-                result = json.loads(response.content)
-            except json.JSONDecodeError:
-                # 尝试从文本中提取JSON
-                content = response.content
-                start = content.find('{')
-                end = content.rfind('}') + 1
-                if start != -1 and end > start:
-                    try:
-                        result = json.loads(content[start:end])
-                    except Exception:
-                        parsed_ok = False
-                        logger.error(
-                            "[InstitutionPrediction] JSON 解析失败"
-                            f"（{describe_completion(response)}）"
-                        )
-                        result = self.get_default_predictions()
-                else:
-                    parsed_ok = False
-                    logger.error(
-                        "[InstitutionPrediction] 输出里没有 JSON"
-                        f"（{describe_completion(response)}）"
-                    )
-                    result = self.get_default_predictions()
-
-            if isinstance(result, dict):
-                result["data_source"] = "news_scan"
-            # 只有真正解析出内容才记录指纹：解析失败路径返回的是**空**默认结构，
-            # 一旦记录，它会被一直跳过到输入碰巧变化为止。空列表按失败处理、下轮重试。
-            if parsed_ok and result.get("institutions"):
-                llm_gate.gate.record(GATE_KEY, fingerprint)
-            return result
-        except Exception as e:
-            logger.error(f"LLM调用失败: {e}")
-            return self.get_default_predictions()
+        return get_runtime().execute(InstitutionPredictionsSkill(), ctx, force=force)
 
     def get_default_predictions(self) -> Dict[str, Any]:
         """分析不可用时返回的结构 —— **机构列表为空**。
@@ -590,11 +450,7 @@ class InstitutionPredictionAnalyzer:
 
         现在返回空列表 + 状态，前端据此显示「正在分析中」或「暂不可用」。
         """
-        return {
-            "institutions": [],
-            "analysis_summary": "",
-            "last_updated": timeutil.now_str(),
-        }
+        return default_predictions()
 
     def _latest_news_date(self, db: Session) -> Optional[date]:
         """窗口内最新一条新闻的日期；没有新闻返回 None。"""

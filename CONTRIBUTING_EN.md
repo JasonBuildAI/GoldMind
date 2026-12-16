@@ -53,7 +53,8 @@ git checkout -b fix/short-description
 
 **AI**
 - Any OpenAI-compatible LLM endpoint (OpenAI / DeepSeek / Qwen / Kimi / Ollama / Xiaomi MiMo, …;
-  configuration is in `README_EN.md`) - every call goes through `backend/app/services/llm_provider.py`
+  configuration is in `README_EN.md`) - clients are built only by `backend/app/services/llm_provider.py`,
+  and analysis calls go only through `HarnessRuntime` and `ModelGateway` in `backend/app/harness/`
 
 ### Code style
 
@@ -104,8 +105,9 @@ GoldMind/
 │   └── package.json
 ├── backend/               # backend (FastAPI + Python)
 │   ├── app/
-│   │   ├── services/      # business logic (incl. llm_provider, quant/)
-│   │   ├── routers/       # API routes
+│   │   ├── harness/       # analysis Harness (fixed kernel + declarative skills + run ledger)
+│   │   ├── services/      # business logic (incl. llm_provider, llm_gate, quant/)
+│   │   ├── routers/       # API routes (incl. harness.py read-only endpoints)
 │   │   ├── models/        # data models
 │   │   └── utils/         # rate limiting, time helpers
 │   ├── scripts/           # migrations, doc generators, dev tools

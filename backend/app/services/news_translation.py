@@ -249,9 +249,21 @@ class NewsTranslationService:
 
         items = [self._prompt_item(row) for row in rows]
         prompt = build_translation_prompt(items)
+        # 统一走 harness 运行时（预算 / 重试 / 次数统计 / 运行账本）；
+        # raise_errors=True 保留「预算用尽」与「调用失败」两种不同的降级原因。
+        from app.harness.contracts import HarnessContext
+        from app.harness.registry import get_runtime
+        from app.harness.skills.news_translation import NewsTranslationSkill
+
+        ctx = HarnessContext(
+            skill_id="news_translation",
+            db=self.db,
+            params={"prompt": prompt, "allowed_ids": [row.id for row in rows]},
+        )
         try:
-            llm = llm_provider.get_chat_llm(temperature=0.2)
-            response = llm_provider.invoke_with_retries(llm, prompt)
+            parsed = get_runtime().execute(
+                NewsTranslationSkill(), ctx, force=True, raise_errors=True
+            )
         except llm_gate.LLMBudgetExceeded:
             report.reason = (
                 "当日 LLM 调用预算已用尽（LLM_DAILY_CALL_BUDGET）；"
@@ -268,18 +280,14 @@ class NewsTranslationService:
             self._store_report(report)
             return report
 
-        parsed = parse_translation_payload(
-            getattr(response, "content", "") or "", [row.id for row in rows]
-        )
+        if not isinstance(parsed, dict):
+            parsed = {}
         report.translated = self._save(rows, parsed, model=model)
         report.failed = len(rows) - report.translated
         report.failed_ids = [row.id for row in rows if row.id not in parsed]
         if report.translated == 0:
             report.reason = "翻译结果无法解析：本轮没有写入任何中文（不摆编出来的内容）"
-            logger.warning(
-                "[消息翻译] 模型输出解析不出任何条目"
-                f"（{llm_provider.describe_completion(response)}）"
-            )
+            logger.warning("[消息翻译] 模型输出解析不出任何条目")
         elif report.failed:
             report.reason = f"本轮有 {report.failed} 条没有拿到可用译文"
         self._store_report(report)

@@ -13,7 +13,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from app.utils import timeutil
 from app.config import settings
 from app.database import engine, Base
-from app.routers import gold_prices, analysis, news, predictions, quant, sources
+from app.routers import gold_prices, analysis, news, predictions, quant, sources, harness
 from app.scheduler import init_scheduler, shutdown_scheduler
 from app.utils.rate_limit import SlidingWindowRateLimiter
 
@@ -109,7 +109,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="黄金市场分析系统",
     description="基于AI的黄金市场分析平台，提供实时数据、市场分析和价格预测",
-    version="2.0.3",
+    version="2.1.0",
     lifespan=lifespan
 )
 
@@ -260,11 +260,12 @@ app.include_router(news.router, prefix="/api/gold", tags=["新闻资讯"])
 app.include_router(predictions.router, prefix="/api/gold", tags=["价格预测"])
 app.include_router(quant.router, prefix="/api/gold", tags=["量化预测"])
 app.include_router(sources.router, prefix="/api/gold", tags=["数据源状态"])
+app.include_router(harness.router, prefix="/api/gold", tags=["Harness 运行时"])
 
 @app.get("/")
 async def root():
     """服务信息与文档入口。"""
-    return {"message": "黄金市场分析系统 API", "version": "2.0.3", "docs": "/docs"}
+    return {"message": "黄金市场分析系统 API", "version": "2.1.0", "docs": "/docs"}
 
 def _bootstrap_snapshot() -> dict:
     from app import bootstrap
@@ -286,7 +287,7 @@ async def health_check():
     health_status = {
         "status": "healthy",
         "timestamp": timeutil.now_iso(),
-        "version": "2.0.3",
+        "version": "2.1.0",
         "bootstrap": _bootstrap_snapshot(),
         "config_watch": _config_watch_snapshot(),
         "services": {}

@@ -8,23 +8,29 @@
 > 本文档曾是一份 765 行的「企业级架构白皮书」，其中大量内容（Redis、消息总线、
 > WebSocket、K8s/Istio、WAF、认证中间件、RAG 引擎）在本项目中**并不存在**。
 > 现按实现重写；**同一事实只保留一个权威来源**，能力清单以 `00-产品方向.md` 为准。
+> 2.1.0 起，第三节的分析层由「五个独立服务」重写为 **Harness 架构**（固定内核 + 声明式技能）。
 
 ---
 
 ## 一、组件
 
 ```
-┌──────────────┐   /api/**   ┌──────────────┐            ┌────────────────┐
-│  浏览器      │ ──────────► │  FastAPI     │ ─────────► │ SQLite（默认） │
-│  Vue 3       │             │  (uvicorn)   │            │ 或 MySQL（可选）│
-└──────────────┘             └──────┬───────┘            └────────────────┘
+┌──────────────┐   /api/**   ┌──────────────┐            ┌─────────────────────┐
+│  浏览器      │ ──────────► │  FastAPI     │ ─────────► │ SQLite（默认）      │
+│  Vue 3       │             │  (uvicorn)   │            │ 或 MySQL（可选）    │
+└──────────────┘             └──────┬───────┘            └─────────────────────┘
                                     │
-                                    │ llm_provider（唯一出口）
+                          HarnessRuntime（唯一分析执行路径）
+                          prepare → 门控 → 网关 → 解析 → 校验 → 记账
+                                    │
+                          ModelGateway（唯一真实模型调用入口）
+                                    │
+                          llm_provider（唯一客户端工厂）
                                     ▼
-                             ┌──────────────┐
-                             │ 任意 OpenAI  │
-                             │   兼容端点   │
-                             └──────────────┘
+                             ┌──────────────────┐
+                             │ 任意 OpenAI 兼容 │
+                             │ 端点             │
+                             └──────────────────┘
 ```
 
 前端**始终使用相对路径** `/api/**`：
@@ -62,28 +68,119 @@ GoldMind/
     │   ├── main.py        应用入口、限流、CORS
     │   ├── config.py      全部配置项（pydantic-settings）
     │   ├── database.py    引擎与会话（默认 SQLite；MySQL 可选）
-    │   ├── models/        6 张表的 ORM 定义
-    │   ├── routers/       4 个路由模块
-    │   ├── services/      业务逻辑（见下）
-        │   └── utils/         rate_limit 等
-    ├── scripts/           smoke_llm / dev_mock_llm / dev_seed_sqlite
-    └── tests/             unit / integration / e2e
+    │   ├── models/        ORM 定义（表清单见第六节）
+    │   ├── harness/       分析层 Harness（固定内核 + 声明式技能，见第三节）
+    │   │   ├── contracts.py / parsing.py / tools.py / gateway.py /
+    │   │   ├── ledger.py / registry.py / runtime.py
+    │   │   └── skills/    六个内置技能与 _templates.py（prompt 模板真源）
+    │   ├── routers/       API 路由（含 harness.py 只读观测接口）
+    │   ├── services/      业务逻辑（llm_provider / llm_gate / claim_guard / advice_contract /
+    │   │                  quant/ 等；分析服务保留取数、缓存与落库接缝）
+    │   ├── tasks/ scheduler.py  定时任务与时区口径
+    │   └── utils/         timeutil / rate_limit / refresh_auth 等
+    ├── scripts/           smoke_llm / dev_mock_llm / dev_seed_sqlite / quant_lab / gen_api_doc 等
+    └── tests/             unit / integration / e2e（含 test_harness.py）
 ```
 
 ---
 
-## 三、分析流水线
+## 三、Harness 架构（分析层）
 
-**这不是多 Agent 系统。** 五个服务各自独立完成一次单轮 LLM 调用，彼此不通信：
+**这不是多 Agent 系统，也不是固定流水线框架（更不是早期文档写的 LangChain）。**
+2.1.0 起，所有 LLM 分析能力都作为**声明式技能**挂在同一个固定内核上执行 ——
+这套设计借鉴 Hearth OS 的 harness 原则：**内核固定，能力皆可插拔**；
+执行模型保持克制：每次运行是一次**单轮结构化分析**，不做多轮 ReAct 循环，技能之间不通信。
+
+### 3.1 内核（固定，不可替换）
+
+| 部件 | 文件 | 职责 |
+|---|---|---|
+| 契约 | `app/harness/contracts.py` | `SkillSpec` / `ToolSpec` / `PromptPlan` / `ParseOutcome` / `HarnessContext` / `RunRecord` / `Generation` / `Skill` 协议；纯数据与 Protocol，不依赖 FastAPI / SQLAlchemy / LLM 客户端 |
+| 注册表与代际 | `app/harness/registry.py` | `SkillRegistry` + `ToolRegistry`；把技能清单、工具清单与每个技能的 prompt 摘要哈希成内容寻址的 `gen-<16hex>`，形成**不可变 `Generation` 快照**；进程级单例 `get_registry` / `get_runtime` / `get_generation` |
+| 运行时 | `app/harness/runtime.py` | `HarnessRuntime.execute(skill, ctx, force)`：唯一的执行路径，见 3.2；默认永不抛异常，失败降级为 `skill.fallback(ctx)`；`raise_errors=True` 仅供需要区分失败原因的调用方（消息翻译报告） |
+| 模型网关 | `app/harness/gateway.py` | `ModelGateway`：真实模型调用的**唯一入口**，包装 `llm_provider.invoke_with_retries` 并返回调用次数；同时持有调用计数，与 `llm_gate` 每日预算联动 |
+| 工具 | `app/harness/tools.py` | `ToolRegistry`：`news_window` / `price_context` / `price_window` / `recent_prices` 四个只读数据工具；技能通过 `ctx.tool(id, **kwargs)` 调用，调用名记入账本 |
+| 解析 | `app/harness/parsing.py` | `extract_json_object`：直接解析 → 代码围栏 → 首尾花括号切片，三层尝试统一所有技能的输出提取 |
+| 账本 | `app/harness/ledger.py` | 追加式运行账本 `CACHE_DIR/harness_runs.jsonl`（最多保留最近 400 行），`record_run` / `recent_runs` / `summarize_runs` |
+
+### 3.2 一次运行的固定流程
 
 ```
-SQLite(gold_news, news_digest_items, gold_prices)
-        │
-        ▼
-  拼装 prompt ──► llm.invoke() ──► 解析 JSON ──► 两级缓存 ──► HTTP 响应
-        ▲
-        └── 可选：插件式 web_search（LLM_SEARCH_ENABLED，默认关）
+skill.prepare(ctx)               技能经工具 / 参数备好 prompt，或在调用前就判定降级
+  └─ blocked? ── 是 ──► 返回降级结果（不调用模型），记账 status=blocked:*
+llm_gate.prompt_fingerprint      易变值占位后 sha256（volatile 由技能声明）
+  └─ 未强制刷新且输入未变 ──► 直接复用缓存，记账 status=skipped_unchanged
+gateway.invoke(llm, prompt)      唯一真实模型调用：预算 / 重试 / 次数统计
+  └─ 预算用尽 / 未配置 / 调用异常 ──► 技能 fallback，记账 budget_exceeded / not_configured / unavailable
+skill.parse(response, ctx)       统一 JSON 提取 + 技能自己的结构校验 / 清洗
+  └─ 解析成功且 has_content ──► 记录输入指纹并写缓存（空壳结果不记指纹，下轮重试）
+记账 RunRecord                   run_id / 技能 / 代际 / 状态 / 耗时 / 调用数 / 指纹 / 工具
 ```
+
+账本状态取值：`succeeded`、`skipped_unchanged`、`degraded`、`blocked`（前缀如 `blocked:no_news`）、
+`budget_exceeded`、`not_configured`、`unavailable`、`error`。任何降级都能在账本里查到时间与原因。
+
+`HarnessContext` 携带 `db`、`params`、`llm`（显式实例）、`llm_factory`（延迟构造回调）、`cache` 与
+`tool_calls`。`llm_factory` 保证「不该调用的路径」不会提前构造客户端（未配置时构造会抛异常），
+测试替换分析器的 `llm` 属性（spy）也仍然生效。
+
+### 3.3 六个内置技能
+
+技能位于 `app/harness/skills/`，每个模块实现 `Skill` 协议四件事：
+`spec`（`SkillSpec`：id / title / tools / cache_key / temperature / uses_fingerprint_gate / requires_content）、
+`prompt_digest()`、`prepare(ctx) -> PromptPlan`、`parse(response, ctx) -> ParseOutcome`、`fallback(ctx) -> dict`。
+
+| 技能 id | 模块 | 依赖工具 | 输出 | 宿主服务 |
+|---|---|---|---|---|
+| `bullish_factors` | `skills/bullish_factors.py` | `news_window`、`price_context` | 最多 5 条看涨因子 + 总结 | `services/bullish_factor_service.py` |
+| `bearish_factors` | `skills/bearish_factors.py` | `news_window`、`price_context` | 最多 5 条看跌因子 + 总结 | `services/bearish_factor_service.py` |
+| `institution_predictions` | `skills/institution_predictions.py` | `news_window` | 四大机构最近一次可核实的预测（含日期与来源） | `services/institution_prediction_service.py` |
+| `investment_advice` | `skills/investment_advice.py` | `news_window`、`price_window`、`recent_prices` | 三档策略 + 风险提示 | `services/investment_advice_service.py` |
+| `market_summary` | `skills/market_summary.py` | —（输入由调用方组装） | 核心逻辑 + 风险 + 综合判断 | `services/market_summary_service.py` |
+| `news_translation` | `skills/news_translation.py` | — | 英文标题/摘要 → 中文标题 + 2–3 句导语 | `services/news_translation.py` |
+
+- 五个分析服务的公开接缝**全部保留**：类名、`GATE_KEY`、`_ANALYSIS_KEY`、缓存键与响应契约不变；
+  服务构造 `HarnessContext` 后调用 `get_runtime().execute(Skill(), ctx, force=force)`，再补自己的响应元数据。
+- prompt 模板真源集中在 `skills/_templates.py`；技能内不再内联 prompt 字符串。
+- 纯函数抽成中立模块：`services/claim_guard.py`（机构观点诚实性守卫）与
+  `services/advice_contract.py`（投资建议契约归一），原服务保留同名再导出。
+- `news_translation.translate_pending()` 用 `execute(..., force=True, raise_errors=True)`，
+  消息翻译每条都是新条目，不启用指纹门控（`uses_fingerprint_gate=False`、`requires_content=False`）。
+
+### 3.4 约定与红线如何由内核强制
+
+| 承诺 | 内核里的实现 |
+|---|---|
+| 没有新闻绝不调用模型 | 技能 `prepare` 返回 `PromptPlan(blocked=True, blocked_status="blocked:no_news")`，运行时在网关之前返回 |
+| 输入未变不重复付费 | 运行时调用 `llm_gate.prompt_fingerprint` 与 `gate.skip_if_unchanged`；`force=True` 绕过 |
+| 解析失败要重试 | 只有 `parsed_ok and (has_content or not requires_content)` 才 `gate.record` 与写缓存 |
+| 预算用尽不编内容 | 网关抛 `LLMBudgetExceeded` → 记账 `budget_exceeded` → 返回 `fallback` |
+| 不把脏因子写进缓存 | 技能 `parse` 内调用 `services/factor_validation.py` 的四层校验，全丢光时 `has_content=False` |
+| 不编造机构数据 | `market_summary` 技能的 `parse` 调用 `claim_guard.sanitize_institution_claims` |
+| 可追溯 | 每次运行写入 `harness_runs.jsonl`，含 `generation`；只读接口见 3.5 |
+
+### 3.5 代际与只读观测接口
+
+- **Generation**：`gen-<16hex>` = 技能清单 + 工具清单 + 每个技能的 prompt 摘要的内容哈希；改一句 prompt 代际即变。
+- `GET /api/gold/harness`：当前代际、技能/工具数量、账本汇总（状态分布、近 24 小时调用数、最新运行）。
+- `GET /api/gold/harness/skills`：技能清单与每个技能的 `manifest_entry`。
+- `GET /api/gold/harness/runs?limit=20`：最近运行记录（`limit` 范围 1–200）。
+- 三个接口全部只读，不调用模型、不写账本。
+
+### 3.6 扩展一个新技能
+
+1. 在 `app/harness/skills/` 新建模块，定义 `SPEC = SkillSpec(...)` 并实现 `prepare / parse / fallback`；
+2. 需要新数据时先在 `tools.py` 注册工具（工具只读、可单测）；
+3. 在 `skills/__init__.py` 的 `register_builtin_skills` 中登记；
+4. 新代际自动包含它，`/api/gold/harness/skills` 可见；无需改运行时、路由或调度器。
+
+### 3.7 缓存未命中时的行为
+
+`GET .../xxx-ai` 在缓存为空时**不会**调用模型：它返回空结构默认值并触发一次后台分析，
+响应里带 `metadata.status = "analyzing"`。真正调用模型的是 `POST .../refresh`
+或后台任务。前端据此用一行提示区分「真实分析」与「默认内容」。
+
+### 3.8 分析输入与确定性校验
 
 新闻与价格上下文由 `services/analysis_input.py` 组装成同一份「分析输入包」
 （`build_analysis_input`：`news_items` / `news_block` / `price` / 能力声明），
@@ -93,26 +190,13 @@ SQLite(gold_news, news_digest_items, gold_prices)
 按 id / 标题去重、id 必须在允许集合内、正文数字要能在参考新闻里找到（best-effort），
 不合格的因子整条丢弃 —— 全丢光时降级为空结构，不把半份脏数据写进缓存与数据库。
 
-| 服务 | 文件 | 输出 |
-|---|---|---|
-| 看涨因子 | `services/bullish_factor_service.py` | 5 个因子 + 总结 |
-| 看跌因子 | `services/bearish_factor_service.py` | 5 个因子 + 总结 |
-| 机构观点 | `services/institution_prediction_service.py` | 四大机构目标价与理由 |
-| 投资建议 | `services/investment_advice_service.py` | 三档策略 + 风险提示 |
-| 市场总结 | `services/market_summary_service.py` | 核心逻辑 + 风险 + 综合判断 |
-
-### 缓存未命中时的行为
-
-`GET .../xxx-ai` 在缓存为空时**不会**调用模型：它返回内置默认内容并触发一次后台分析，
-响应里带 `metadata.status = "analyzing"`。真正调用模型的是 `POST .../refresh`
-或后台任务。前端据此用一行提示区分「真实分析」与「默认内容」。
-
 ---
 
 ## 四、LLM 接入
 
-所有客户端必须经 `app/services/llm_provider.py` 构造，这是**唯一出口**。
-换供应商、端点、模型只改 `config.py` 或 `.env`。
+所有客户端必须经 `app/services/llm_provider.py` 构造，这是**唯一客户端工厂**；
+所有真实模型调用必须经 `app/harness/gateway.py` 的 `ModelGateway`，这是**唯一调用入口**
+（技能不直接持有客户端，运行时的 `ctx.llm` 仅用于测试注入）。换供应商、端点、模型只改 `config.py` 或 `.env`。
 
 关键设计：
 
@@ -126,21 +210,22 @@ SQLite(gold_news, news_digest_items, gold_prices)
   `HTTP 400 · web search tool found in the request body, but webSearchEnabled is false`
   （实测见 `scripts/smoke_llm.py`）。搜索不可用时回退到数据库与 RSS，**不编造数据**。
 - **调用门控（`services/llm_gate.py`）**：两个阀门都为了同一件事 —— 付费调用只花在
-  有信息增量的地方。
-  1. **输入指纹**：把 prompt 里调用方明确声明的易变值（目前只有各服务拼进
-     prompt 的 `current_time`）替换成占位符后做 sha256。指纹与上次**成功产出**
-     时记录的一致且缓存仍在 → 直接复用缓存、不再调用模型。指纹只在解析成功后
-     记录：失败路径下次仍要重试。`force=True`（`POST .../refresh` 的用户显式
+  有信息增量的地方。门控由 Harness 运行时在调用网关之前执行。
+  1. **输入指纹**：把 prompt 里调用方明确声明的易变值（`PromptPlan.volatile`，
+     如各服务拼进 prompt 的 `current_time`）替换成占位符后做 sha256。指纹与上次**成功产出**
+     时记录的一致且缓存仍在 → 直接复用缓存、不再调用模型。指纹只在解析成功
+     且 `has_content` 后记录：失败路径下次仍要重试。`force=True`（`POST .../refresh` 的用户显式
      刷新）绕过该门控；调度器的 `refresh_analysis_sync` 默认受门控。
   2. **每日预算**：`config.LLM_DAILY_CALL_BUDGET`（默认 200，≤0 = 不设上限）。
      计数发生在 `llm_provider.retry_on_content_filter` 真正 `invoke` 之前，
-     失败与风控重试同样计入；用尽后抛 `LLMBudgetExceeded`，各服务照常走
-     「暂不可用」路径，**不会编内容**。
+     失败与风控重试同样计入；用尽后抛 `LLMBudgetExceeded`，运行时捕获后
+     记 `budget_exceeded` 并返回技能声明的 `fallback`，**不会编内容**。
 
   状态落 `CACHE_DIR/llm_gate.json`（与 CacheManager 同目录，同样被 gitignore），
   日期口径走 `timeutil.today()`。多进程各写各读，因此预算是「大致上限」而不是
   计费系统 —— 真实账单以端点侧为准。守卫：`tests/unit/test_llm_gate.py`
-  （5 个服务的关键对：`GATE_KEY == Service._ANALYSIS_KEY`）。
+  （关键对：`GATE_KEY == Service._ANALYSIS_KEY` 与技能 `cache_key` 对齐）、
+  `tests/unit/test_harness.py`（15 项运行时与账本用例）。
 
 ---
 
@@ -173,8 +258,8 @@ TTL <  刷新间隔  ->  每个周期白白多触发一次付费分析
 每个周期都多花一次分析。现在五个服务共用同一个常量，
 `tests/unit/test_cache_ttl_vs_schedule.py` 会解析 cron 并守住这条关系。
 
-`CACHE_DIR` 可配置（默认 `backend/cache`），测试用独立目录。
-缓存文件**不入库**（`.gitignore` 忽略）。
+`CACHE_DIR` 可配置（默认 `backend/cache`），测试用独立目录。运行账本
+`harness_runs.jsonl` 也落在该目录（追加写入、最多 400 行）。缓存文件与账本**不入库**（`.gitignore` 忽略）。
 
 ---
 
@@ -221,9 +306,10 @@ TTL <  刷新间隔  ->  每个周期白白多触发一次付费分析
 | `DATABASE_URL` | `sqlite:///backend/goldmind.db` | 默认单文件 SQLite，零安装；也可指向 MySQL（可选，未随本仓库实测） |
 | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | —（必须自填） | LLM 接入；任何 OpenAI 兼容端点，三项齐备才算已配置 |
 | `LLM_MAX_TOKENS` | `8192` | 单次输出上限，模型思考与正文共用 |
+| `LLM_DAILY_CALL_BUDGET` | `200` | 每日模型调用预算（≤0 不限）；用尽后各技能降级为「暂不可用」 |
 | `LLM_SEARCH_ENABLED` | `false` | 插件式联网搜索开关（端点侧未开通时无效） |
 | `LLM_TRUST_ENV` | `false` | 是否读取宿主代理环境变量 |
-| `CACHE_DIR` | `backend/cache` | 文件缓存目录 |
+| `CACHE_DIR` | `backend/cache` | 文件缓存目录（含门控状态与 `harness_runs.jsonl` 运行账本） |
 | `NEWS_RSS_SOURCES` | 内置四个源 | 格式 `名称\|URL,名称\|URL` |
 | `NEWS_DIGEST_SOURCES` | 内置 13 个高权威源 | 消息板块来源池，格式 `名称\|URL\|tier\|relevance`；留空用内置默认池 |
 | `NEWS_TRANSLATE_ENABLED` | `true` | 消息板块中文翻译开关；关掉即完全不调用 LLM（页面显示英文 + 原因） |
@@ -350,7 +436,7 @@ async def get_correlation_data(limit: int = Query(...), include_realtime: bool =
     翻倍请求量）；看板轮询 30 秒一档、`document.hidden` 时暂停、恢复立即补一次。
 
 > 本项目**没有通用鉴权**，只有一个可选的刷新门（2.0.2 第 20 条）：设
-> `REFRESH_TOKEN` 后，七个 `POST .../refresh` 必须携带 `X-Refresh-Token` 请求头
+> `REFRESH_TOKEN` 后，所有 `POST .../refresh` 必须携带 `X-Refresh-Token` 请求头
 > （实现 `app/utils/refresh_auth.py`，`secrets.compare_digest` 比较，缺/错一律
 > 401 且在副作用之前拒绝）；不设则保持旧行为。其余接口仍应靠反向代理层加访问
 > 控制 —— 这个门只保护「会花钱 / 会抓外网」的刷新入口。

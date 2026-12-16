@@ -39,8 +39,11 @@
    里只放占位符。`backend/tests/unit/test_no_secrets_in_repo.py` 会在闸门里守住这一条。
    **历史教训**：本仓库的 git 历史里曾提交过一个真实 DeepSeek key
    （见 `docs/10-密钥与隐私.md`）。新增任何配置项时，先确认它不会被写进受版本控制的文件。
-3. **LLM 调用只走一个入口。** 所有客户端必须经 `backend/app/services/llm_provider.py`
-   构造，不得在业务代码里直接 `ChatOpenAI(...)` / `OpenAI(...)`。
+3. **分析与模型调用只走固定通路。** 所有 LLM 客户端必须经 `backend/app/services/llm_provider.py`
+   构造，所有真实模型调用必须经 `backend/app/harness/` 的 `HarnessRuntime` 与 `ModelGateway`，
+   不得在业务代码里直接 `ChatOpenAI(...)` / `OpenAI(...)`，也不得绕过运行时自己拼 prompt 调模型。
+   新增一类分析 = 在 `backend/app/harness/skills/` 加一个声明式技能并在 `skills/__init__.py` 注册，
+   不改内核（运行时 / 注册表 / 网关 / 工具 / 账本）。做法见 `docs/ARCHITECTURE.md` 第三节。
    换供应商、端点、模型只改 `backend/app/config.py` 或 `.env`。
 4. **测试不得访问真实外部服务。** LLM、行情接口、RSS 全部必须被替换；
    `backend/tests/conftest.py` 已提供假 LLM 夹具与出网拦截。

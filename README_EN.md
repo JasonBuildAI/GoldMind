@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v2.0.3-brightgreen?style=flat-square" alt="Version">
-  <img src="https://img.shields.io/badge/released-2026--10--03-success?style=flat-square" alt="Release date">
+  <img src="https://img.shields.io/badge/version-v2.1.0-brightgreen?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/released-2026--12--16-success?style=flat-square" alt="Release date">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License">
   <img src="https://img.shields.io/badge/SQLite-zero--config%20repro-003B57?style=flat-square&logo=sqlite" alt="SQLite">
   <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python" alt="Python">
@@ -26,49 +26,52 @@
 
 <!-- ⬇️⬇️⬇️ Release banner: update these lines together with the version ⬇️⬇️⬇️ -->
 
-<h1 align="center">🎉 GoldMind 2.0.3 is here</h1>
+<h1 align="center">🎉 GoldMind 2.1.0 is here</h1>
 
-<h2 align="center">GoldMind 2.0.3 正式发布</h2>
+<h2 align="center">GoldMind 2.1.0 正式发布</h2>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v2.0.3-FFD700?style=for-the-badge" alt="v2.0.3">
-  <img src="https://img.shields.io/badge/released-2026--10--03-2EA043?style=for-the-badge" alt="2026-10-03">
+  <img src="https://img.shields.io/badge/release-v2.1.0-FFD700?style=for-the-badge" alt="v2.1.0">
+  <img src="https://img.shields.io/badge/released-2026--12--16-2EA043?style=for-the-badge" alt="2026-12-16">
 </p>
 
 <p align="center">
-  <strong>The UI is rewritten in Vue 3 as a macOS two-column shell: a persistent sidebar with the brief and data freshness, messages as a first-class section, and a "when was this?" stamp on every price.</strong><br>
-  <em>界面重写为 Vue 3 的 macOS 双栏：左侧栏常驻速览与数据新鲜度，消息升为一等板块，每个价格都标出「什么时候的」。</em><br><br>
+  <strong>The analysis layer is rebuilt as a Harness architecture: a fixed kernel plus declarative skills, data tools, immutable generations and a run ledger — no longer five siloed services.</strong><br>
+  <em>分析层整体重构为 Harness 架构：固定内核 + 声明式技能 + 数据工具 + 不可变代际 + 运行账本，不再是五个各自为政的服务。</em><br><br>
   📋 <a href="./CHANGELOG_EN.md">Changelog</a> ·
   🌍 <a href="./CHANGELOG.md">更新日志</a> ·
-  🚀 <a href="https://github.com/JasonBuildAI/GoldMind/releases/tag/v2.0.3">GitHub Release v2.0.3</a>
+  🚀 <a href="https://github.com/JasonBuildAI/GoldMind/releases/tag/v2.1.0">GitHub Release v2.1.0</a>
 </p>
 
 <!-- ⬆️⬆️⬆️ Release banner ends ⬆️⬆️⬆️ -->
 
 ---
 
-## 🆕 What 2.0.3 delivers
+## 🆕 What 2.1.0 delivers
 
-2.0.3 has one goal: **rewrite the frontend in Vue 3 as a macOS two-column shell, and make every
-number say when it is from**. The information architecture moved with it, and the README's
-screenshots were re-shot against the new UI as tabulated cards.
+2.1.0 does one thing: **it folds five analysis services that each re-implemented gating, retries,
+parsing, validation and degradation into one Harness architecture**. The kernel is fixed (runtime /
+registry / model gateway / gate / ledger); everything else plugs in as declarative skills and data tools.
 
-| Area | 2.0.2 | 2.0.3 |
+| Area | 2.0.3 | 2.1.0 |
 |---|---|---|
-| Frontend | React 19, centred body narrowed to 1180px | **Rewritten in Vue 3 + Pinia**: sidebar + content column filling the page, macOS / HIG visual language (layered surfaces, hairlines, system font stack); frontend JS 863 kB → 312 kB |
-| Messages | A block under "drivers" | **A first-class section** (`#messages`): the 24-hour / 7-day / 30-day windows each return the top 10; every English source gets a **Chinese headline and a 2–3 sentence summary** (the model compresses only facts already in the source, the English original stays for item-by-item checking) |
-| Price provenance | Every price carried `basis` and as-of | Adds the **refresh time**: the sidebar brief, the quote cards, the verdict and the fair-value block all say when the price is from |
-| Research page | Going back meant finding one text link in the nav | A "‹ 返回看板" button at the top of the sidebar, and the wordmark on both entries links home |
-| UI self-check | happy-dom unit tests only (no layout engine) | A real-browser layout check, `verify_layout.mjs` (measured at 1440×900 / 390×844), plus three render guards (forbidden copy, page structure, design tokens) |
-| Screenshots | 14 shots of the old React layout | **15 shots of the current UI**: the old tall `price-chart` split into "market" + "price trend", `market-summary` folded into the masthead, "messages" added; the README section rebuilt as an overview table plus card tables, and institution marks rendered as text badges instead of broken images |
+| Analysis layer | 5 services each re-implemented prompt gating, retry loops, JSON parsing, output validation and fallback branches | **One runtime in `backend/app/harness/`**: services keep only data-loading, caching and persistence seams; execution goes through `HarnessRuntime.execute()` |
+| Extension model | A new analysis = copy-paste 600+ lines → touch the router, scheduler and bootstrap | Write a **declarative skill** in `app/harness/skills/` (contract + prompt + parse + fallback shape), register it, and it enters the generation manifest — no kernel changes |
+| Model calls | Each service called `invoke_with_retries` directly | **`ModelGateway` is the only real call entry** (budget, retries, counters), while clients are still built by `llm_provider` |
+| Data access | SQL and context formatting inlined in each service | **`ToolRegistry` with four data tools**: `news_window` / `price_context` / `price_window` / `recent_prices`; skills declare dependencies and the runtime records calls |
+| Observability | Scattered logs and a gate JSON file | **Immutable generation `gen-<hash>` + append-only run ledger** `cache/harness_runs.jsonl`, plus read-only endpoints `/api/gold/harness`, `/harness/skills`, `/harness/runs` |
+| Prompt source of truth | Prompt templates embedded in service classes | Centralised in `app/harness/skills/_templates.py`; a prompt digest is part of the generation hash, so one word changes the generation |
+| Shared pure functions | Claim honesty guard and advice-contract normalisation buried in services | Extracted to neutral modules `services/claim_guard.py` and `services/advice_contract.py`; services re-export the same names |
+| Code size | ~3,600 lines across 5 services with heavy boilerplate | ~1,100 lines of duplicated boilerplate removed from services; ~2,000 lines of contract-backed harness code and 15 unit tests added |
 
-2.0.2's changes (fully automatic operation, the LLM gate, price basis, ...) live in
-[CHANGELOG](./CHANGELOG_EN.md) under `[2.0.2]`.
+2.0.3's changes (Vue 3 two-column shell, message board, Chinese briefs, ...) live in
+[CHANGELOG](./CHANGELOG_EN.md) under `[2.0.3]`.
 
 ---
 
 <p align="center">
   <a href="#-overview">Overview</a> •
+  <a href="#-harness-architecture">Harness architecture</a> •
   <a href="#-quant-strategy">Quant strategy</a> •
   <a href="#-quick-start">Quick start</a> •
   <a href="#-common-commands">Commands</a> •
@@ -104,16 +107,18 @@ coverage, reliability bins and per-factor breakdown — **including the conclusi
 The LLM provider is **not hard-coded**: any OpenAI-compatible endpoint (OpenAI / DeepSeek /
 Qwen / Kimi / local Ollama / Xiaomi MiMo …) works by editing `LLM_BASE_URL` / `LLM_API_KEY` /
 `LLM_MODEL` in `backend/.env`. Every client is constructed through
-`backend/app/services/llm_provider.py`. If any of the three is missing, the feature counts as
-"not configured" and the section says so — it never falls back to built-in content.
+`backend/app/services/llm_provider.py`, and every analysis call is issued through
+`ModelGateway` in `backend/app/harness/gateway.py`. If any of the three is missing, the feature
+counts as "not configured" and the section says so — it never falls back to built-in content.
 
 Paid calls are gated (`backend/app/services/llm_gate.py`): the prompt is hashed
 (sha256) after stripping volatile timestamps, and when the input is unchanged and
-the cached result is still present, the call is **skipped and the cache reused**.
-`POST .../refresh` is an explicit user action and bypasses the fingerprint gate.
-A daily cap (``LLM_DAILY_CALL_BUDGET``, default 200; 0 = no cap) stops runaway
-spend; once exhausted, the section honestly reports "temporarily unavailable"
-with the reason. State lives in `backend/cache/llm_gate.json` (git-ignored).
+the cached result is still present, the call is **skipped and the cache reused** (the Harness
+runtime enforces this before the gateway). `POST .../refresh` is an explicit user action
+(`force=True`) and bypasses the fingerprint gate. A daily cap (`LLM_DAILY_CALL_BUDGET`,
+default 200; 0 = no cap) stops runaway spend; once exhausted, the section honestly reports
+"temporarily unavailable" with the reason. State lives in `backend/cache/llm_gate.json`
+(git-ignored).
 
 > You only need to: open the page.
 > GoldMind returns: today's gold price, the dollar index, news-based bull/bear analysis and
@@ -123,28 +128,65 @@ with the reason. State lives in `backend/cache/llm_gate.json` (git-ignored).
 > (English mirror: [`docs/en/product-direction.md`](docs/en/product-direction.md)).
 > **Anything marked "target" there is not implemented; do not read it as a shipped feature.**
 
-### 🧩 The actual pipeline
+### 🧩 Harness architecture
+
+The analysis layer is not a fixed pipeline framework (and certainly not the "LangChain multi-agent"
+early docs claimed). It is a **Harness architecture**: a fixed kernel + declarative skills + data
+tools + immutable generation snapshots + an append-only run ledger. It borrows the harness
+principle from the author's other project, Hearth OS — **the kernel is fixed, capabilities plug
+in** — while keeping execution deliberately simple: every run is a **single-turn structured
+analysis**, with no multi-step ReAct loop and no inter-agent messaging.
 
 ```
-Market data ──► SQLite ──┐
-RSS news    ──► SQLite ──┼──► prompt ──► llm.invoke() ──► parse JSON ──► cache ──► dashboard
-                         │
-                         └──► (optional) plugin-style web_search (LLM_SEARCH_ENABLED, off by default)
-
-Public sources ──► factor observations ──► rolling z ──► per-horizon weights ──► one calibrated
-(Treasury / NY Fed / CFTC /     │  (current value + append-only revision ledger; --as-of rebuilds
- Yahoo / RSS, all key-free)     │   the panel as of any past day)
-                                ├──► walk-forward backtest (independent bets / HAC / four periods)
-                                └──► monitor dashboard (22 water-level rows, 6 of them information-only)
+scheduled task / manual refresh
+        │
+        ▼
+┌──────────────────────── Harness kernel (fixed, not replaceable; backend/app/harness/) ─────────────┐
+│  HarnessRuntime.execute(skill, ctx, force)                                                         │
+│    prepare ──► blocked check ──► fingerprint gate ──► ModelGateway.invoke ──► skill.parse ──► validate ──► ledger │
+│       │                              │                      │                     │                        │
+│  SkillRegistry                 llm_gate (hash+budget)  llm_provider         skill validation          RunLedger │
+│  immutable Generation snapshot                          (retry/budget count)                     runs.jsonl   │
+└───────┼────────────────────────────────────────────────────────────────────────────────────────────┘
+        │
+   skills/*.py (6 declarative skills)   ToolRegistry (4 read-only data tools)   any OpenAI-compatible endpoint
 ```
 
-| Service | Input | Output |
+The five kernel pieces all live in `backend/app/harness/`; skills do not own them and cannot bypass them:
+
+| Kernel part | File | Responsibility |
 |---|---|---|
-| Bullish factors | last 24h news (high-authority digest + RSS, merged and deduped) + gold price | 5 bullish factors |
-| Bearish factors | last 24h news (high-authority digest + RSS, merged and deduped) + gold price | 5 bearish factors |
-| Institutional views | last 30 days of news (same input) + (search) | each institution's latest verifiable forecast (with date and source) |
-| Investment advice | market state + factors + institutional views + the same news input | conservative / balanced / opportunity strategies |
-| Market summary | all of the above | core logic, risks, overall judgement |
+| Runtime | `runtime.py` | The only execution path: `prepare → blocked → fingerprint gate → gateway → parse → filter → cache → ledger`; never raises by default and degrades to the skill's declared `fallback` |
+| Registry & generation | `registry.py` | Hashes `SkillSpec` / `ToolSpec` / prompt digests into a content-addressed `gen-<16hex>`; a process-wide read-only snapshot lets you tell which generation is live |
+| Model gateway | `gateway.py` | The **only** real model-call entry: wraps `llm_provider.invoke_with_retries` and centralises budget, retries and call counting |
+| Contracts & parsing | `contracts.py` / `parsing.py` | Typed contracts (`SkillSpec`, `PromptPlan`, `RunRecord`, ...) and one JSON extractor (direct → code fence → outer braces) |
+| Tools & ledger | `tools.py` / `ledger.py` | `ToolRegistry` exposes `news_window` / `price_context` / `price_window` / `recent_prices`; the ledger appends each run to `cache/harness_runs.jsonl` (last 400 lines kept) |
+
+Six built-in skills (`backend/app/harness/skills/`), each a declaration of "tools → prompt → parse → validate → fallback shape":
+
+| Skill id | Name | Tools | Output | Host service (data / cache / persistence) |
+|---|---|---|---|---|
+| `bullish_factors` | Bullish factors | `news_window` + `price_context` | up to 5 bullish factors + summary | `bullish_factor_service.py` |
+| `bearish_factors` | Bearish factors | `news_window` + `price_context` | up to 5 bearish factors + summary | `bearish_factor_service.py` |
+| `institution_predictions` | Institutional views | `news_window` | each institution's latest verifiable forecast (date + source) | `institution_prediction_service.py` |
+| `investment_advice` | Investment advice | `news_window` + `price_window` + `recent_prices` | conservative / balanced / opportunity strategies + risk notes | `investment_advice_service.py` |
+| `market_summary` | Market summary | — (input assembled by the caller) | core logic + risks + overall judgement | `market_summary_service.py` |
+| `news_translation` | News translation | — | English title/summary → Chinese title + 2–3 sentence brief | `news_translation.py` |
+
+Every run goes through five steps:
+
+1. **prepare**: the skill loads data via `ctx.tool(...)` and builds the prompt; when there is no usable news or input it returns `blocked` (e.g. `blocked:no_news`) **before** any model call — recorded in the ledger, nothing spent.
+2. **Fingerprint gate**: volatile parts of the prompt (such as the clock) are declared explicitly, replaced with placeholders and hashed (sha256); unchanged input with a live cache returns the cached result (`skipped_unchanged`); pressing "re-analyse" passes `force=True` to bypass it.
+3. **ModelGateway.invoke**: the only real call entry; `llm_provider` builds clients from `LLM_*`, `llm_gate` enforces the daily budget and keeps counts; an exhausted budget degrades as `budget_exceeded`.
+4. **parse and validate**: one JSON extractor, then skill-specific validation (four-layer factor validation, advice-contract normalisation in `advice_contract.py`, institutional claim sanitising in `claim_guard.py`); only a parsed result with real content records its fingerprint and writes the cache, so an empty shell is never skipped forever.
+5. **Ledger**: `RunRecord` (run_id / skill / generation / status / duration / model calls / fingerprint / tool calls) is appended to `harness_runs.jsonl`.
+
+Two capabilities that come with it:
+
+- **Traceable generations**: the skill list, tool list and every skill's prompt digest hash into a content-addressed `gen-xxxxxxxxxxxxxxxx`; change one prompt word and the generation changes, so you always know which generation is live.
+- **Read-only observation endpoints** (no model calls): `GET /api/gold/harness` overview, `GET /api/gold/harness/skills` skill manifest, `GET /api/gold/harness/runs?limit=20` recent runs.
+
+**Adding a skill** means: drop a module in `app/harness/skills/` declaring a `SkillSpec` plus `prepare / parse / fallback`, register it in `skills/__init__.py` — no changes to the runtime, router or scheduler.
 
 > The news input merges `gold_news` with the message board's high-authority items, deduplicated by
 > normalised URL (message-board items win); every prompt line carries a title plus a cleaned,
@@ -1185,60 +1227,72 @@ and a human decides when to merge.
 
 ---
 
+---
+
 ## 🗂️ Directory layout
 
 ```
 GoldMind/
 ├── app/                          # frontend (Vue 3 + TypeScript + Pinia)
 │   ├── src/
-│   │   ├── views/dashboard/     # the seven dashboard sections (conclusion / market / drivers / messages / quant / strategy / data)
-│   │   ├── views/research/      # research page: pre-registered evaluation, verdict window, bins
-│   │   ├── components/          # reusable components (incl. hand-rolled SVG charts)
-│   │   ├── layout/              # left sidebar (wordmark / nav / brief / freshness) / footer
+│   │   ├── views/dashboard/     # dashboard sections (verdict / market / drivers / messages / quant / strategy / data)
+│   │   ├── views/research/      # research page: pre-registered evaluation, verdict window, reliability bins
+│   │   ├── components/          # reusable components (incl. hand-drawn SVG charts in charts/)
+│   │   ├── layout/              # sidebar (wordmark / nav / brief / freshness) and footer
 │   │   ├── services/            # API client and types (api.ts)
 │   │   ├── stores/              # Pinia: market / freshness / AI config
 │   │   ├── composables/         # useAsyncBlock / useFreshnessBlock
-│   │   ├── styles/              # design tokens and base styles (single source)
-│   │   ├── entries/             # two entries: dashboard / research
-│   │   └── test/                # test fixtures and mount helpers
+│   │   ├── styles/              # design tokens and base styles (single source of truth)
+│   │   ├── entries/             # two entries: dashboard / research page
+│   │   └── test/                # fixtures and mount helpers
 │   ├── scripts/
-│   │   └── capture_screenshots.mjs  # README screenshots: asserts real content, never a blank shot
+│   │   └── capture_screenshots.mjs  # README screenshots: checks real content, never writes blanks
 │   └── package.json
-├── backend/                      # backend (FastAPI + SQLAlchemy; SQLite single file by default)
+├── backend/                      # backend (FastAPI + SQLAlchemy; single-file SQLite by default)
 │   ├── app/
+│   │   ├── harness/             # **analysis Harness: fixed kernel + declarative skills**
+│   │   │   ├── contracts.py     # SkillSpec / ToolSpec / PromptPlan / RunRecord / Generation
+│   │   │   ├── registry.py      # skill registry + immutable generation (content-addressed gen-<hash>)
+│   │   │   ├── runtime.py       # HarnessRuntime: gate → gateway → parse → validate → ledger
+│   │   │   ├── gateway.py       # ModelGateway: the only real model-call entry (budget / retry / count)
+│   │   │   ├── tools.py         # ToolRegistry: news_window / price_context / price_window / recent_prices
+│   │   │   ├── parsing.py       # one JSON extractor (direct → code fence → brace slice)
+│   │   │   ├── ledger.py        # append-only run ledger cache/harness_runs.jsonl
+│   │   │   └── skills/          # 6 declarative skills + prompt template source _templates.py
 │   │   ├── services/            # business logic
-│   │   │   ├── llm_provider.py                     # **the only LLM entry point**
-│   │   │   ├── institution_prediction_service.py   # institutional views (incl. registry)
-│   │   │   ├── news_digest.py                      # message board: crawl / deterministic scoring / per-window top 10 (no LLM)
-│   │   │   ├── analysis_input.py                   # input packet: merged news + price context + capability note
-│   │   │   └── quant/                              # quant engine: sources / derive / storage /
-│   │   │                                           #   sync / engine / decompose / scenarios /
-│   │   │                                           #   backtest / monitor / screen /
-│   │   │                                           #   preregistered / stats / service
-│   │   ├── routers/             # API routes
+│   │   │   ├── llm_provider.py  # **the only LLM client factory** (OpenAI-compatible endpoints)
+│   │   │   ├── llm_gate.py      # input fingerprints and daily call budget
+│   │   │   ├── claim_guard.py   # institutional-claim honesty guard (neutral pure functions)
+│   │   │   ├── advice_contract.py # investment-advice contract normalisation (neutral pure functions)
+│   │   │   ├── news_digest.py   # message board: crawl / deterministic scoring / three-window top 10 (no LLM)
+│   │   │   ├── analysis_input.py # shared analysis input packet: dedupe-merge news + price context + capability statement
+│   │   │   └── quant/           # quant engine: sources / derive / storage /
+│   │   │                        #   sync / engine / decompose / scenarios /
+│   │   │                        #   backtest / monitor / screen /
+│   │   │                        #   preregistered / stats / service
+│   │   ├── routers/             # API routes (incl. harness.py read-only observation endpoints)
 │   │   ├── models/ schemas/     # data models and response contracts
-│   │   ├── tasks/ scheduler.py  # scheduled jobs (incl. the single timezone rule)
+│   │   ├── tasks/ scheduler.py  # scheduled tasks (single timezone policy)
 │   │   └── utils/timeutil.py    # **the only source of "now" and "today"**
-│   ├── scripts/                 # migrations, backfill, research bench, factor gates, doc gen,
-│   │                            # smoke tests and dev tools
-│   ├── tests/                   # unit / integration / e2e
-│   ├── schema.sql               # MySQL (optional) DDL; SQLite goes through model create_all
-│   ├── goldmind.db              # default SQLite database (runtime, git-ignored)
+│   ├── scripts/                 # migrations, backfill, research bench, factor screen, doc generation, smoke tools
+│   ├── tests/                   # unit / integration / e2e (incl. harness and doc-guard tests)
+│   ├── schema.sql               # MySQL (optional path) schema; SQLite uses model create_all
+│   ├── goldmind.db              # default SQLite DB (generated at runtime, git-ignored)
 │   └── requirements*.txt
-├── docs/                         # Chinese docs (authoritative)
-│   ├── en/                      # English mirror, one-to-one with the Chinese versions
+├── docs/                         # Chinese docs
+│   ├── en/                      # English mirror (one-to-one with Chinese)
 │   ├── specs/                   # per-round specs and plans (records, not a second authority)
 │   ├── 00-产品方向.md · 10-密钥与隐私.md · 20-前端设计规范.md
 │   ├── ARCHITECTURE.md · API.md
 │   └── images/screenshots/      # README screenshots (generated by capture_screenshots.mjs)
 ├── .github/
-│   ├── workflows/ci.yml          # CI gates: backend / frontend / browser E2E
-│   └── dependabot.yml            # dependency updates
+│   ├── workflows/ci.yml          # CI gate: backend / frontend / browser e2e
+│   └── dependabot.yml            # dependency bot
 ├── AGENTS.md                     # how we work: rules, gates, process
 ├── CHANGELOG.md / CHANGELOG_EN.md
 ├── CONTRIBUTING.md / CONTRIBUTING_EN.md
 ├── README.md / README_EN.md
-└── docker-compose.yml            # optional path (not exercised by this repo)
+└── docker-compose.yml            # optional path (not exercised by this repo's tests)
 ```
 
 ---
@@ -1252,10 +1306,10 @@ English one mirrors it.
 |---|---|---|---|
 | [`AGENTS.md`](AGENTS.md) | — (Chinese only) | how we work: rules, gates, process | before touching anything |
 | [`docs/00-产品方向.md`](docs/00-产品方向.md) | [`docs/en/product-direction.md`](docs/en/product-direction.md) | what the product should be; **current vs target** | before changing requirements |
-| [`README.md`](README.md) | [`README_EN.md`](README_EN.md) | layout, commands, configuration (this file) | when looking for a command or setting |
+| [`README.md`](README.md) | [`README_EN.md`](README_EN.md) | layout, commands, configuration, Harness overview (this file) | when looking for a command or setting |
 | [`docs/10-密钥与隐私.md`](docs/10-密钥与隐私.md) | [`docs/en/secrets-and-privacy.md`](docs/en/secrets-and-privacy.md) | key handling rules and the historical leak | before touching config/keys |
 | [`docs/20-前端设计规范.md`](docs/20-前端设计规范.md) | [`docs/en/frontend-design.md`](docs/en/frontend-design.md) | frontend visual language: tokens, typography, copy rules | before UI changes |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | [`docs/en/architecture.md`](docs/en/architecture.md) | architecture (section 11 covers the quant engine) | before structural changes |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | [`docs/en/architecture.md`](docs/en/architecture.md) | architecture (section 3 Harness, section 11 quant engine) | before structural changes |
 | [`docs/API.md`](docs/API.md) | [`docs/en/api.md`](docs/en/api.md) | API spec (**both generated from the router table**) | before changing endpoints |
 | [`CHANGELOG.md`](CHANGELOG.md) | [`CHANGELOG_EN.md`](CHANGELOG_EN.md) | what changed per release | before upgrading |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | [`CONTRIBUTING_EN.md`](CONTRIBUTING_EN.md) | contribution process | before opening a PR |
@@ -1274,7 +1328,7 @@ English one mirrors it.
    from Sina / Eastmoney / Yahoo; news via RSS
 2. **Persistence**: prices, the dollar index and news go into SQLite (single file by default;
    `DATABASE_URL` switches to MySQL)
-3. **Analysis**: five services build prompts → one LLM call each (endpoint from `LLM_*`) → parse JSON
+3. **Analysis**: the five analysis services assemble a `HarnessContext` → `HarnessRuntime` executes it (gate → gateway → parse → validate → ledger) → the result lands back in the service cache
 4. **Quant**: public sources → factor observations (current value + revision ledger) → rolling z →
    per-horizon weights → one calibrated distribution → walk-forward backtest and monitor table
 5. **Caching**: two levels, in-memory + JSON files (2-hour TTL), surviving restarts and shared
@@ -1284,27 +1338,31 @@ English one mirrors it.
 
 ---
 
-## 🤖 About the analysis services
+## 🤖 About the harness skills
 
 Early docs called these five services "LangChain agents"; that never matched the implementation.
-They are **independent single-turn LLM calls**: no inter-agent communication, no shared state,
-linked only through the cache and the database. Every client is constructed through
+Since 2.1.0 they are **Harness skills**: each a declarative single-turn structured analysis, with no
+inter-skill messaging and no shared state, executed by `HarnessRuntime` which gates, calls, parses
+and records uniformly; every model call goes through `ModelGateway`, and every client is built by
 `backend/app/services/llm_provider.py`.
 
-| Service | Code | Input | Output |
-|---|---|---|---|
-| Bullish factors | `app/services/bullish_factor_service.py` | last 24h news + gold price | 5 bullish factors + summary |
-| Bearish factors | `app/services/bearish_factor_service.py` | last 24h news + gold price | 5 bearish factors + summary |
-| Institutional views | `app/services/institution_prediction_service.py` | last 30 days of news + search | each institution's latest verifiable forecast (date + source) |
-| Investment advice | `app/services/investment_advice_service.py` | market state + factors + views | three strategies + risk notes |
-| Market summary | `app/services/market_summary_service.py` | all of the above | core logic + risks + judgement |
+| Skill | Skill module | Host service | Input | Output |
+|---|---|---|---|---|
+| Bullish factors | `app/harness/skills/bullish_factors.py` | `app/services/bullish_factor_service.py` | last 24h news + gold price | 5 bullish factors + summary |
+| Bearish factors | `app/harness/skills/bearish_factors.py` | `app/services/bearish_factor_service.py` | last 24h news + gold price | 5 bearish factors + summary |
+| Institutional views | `app/harness/skills/institution_predictions.py` | `app/services/institution_prediction_service.py` | last 30 days of news + (optional) web search | each institution's latest verifiable forecast (date + source) |
+| Investment advice | `app/harness/skills/investment_advice.py` | `app/services/investment_advice_service.py` | market state + factors + views | three strategies + risk notes |
+| Market summary | `app/harness/skills/market_summary.py` | `app/services/market_summary_service.py` | all of the above | core logic + risks + judgement |
+| News translation | `app/harness/skills/news_translation.py` | `app/services/news_translation.py` | untranslated English items | Chinese title + 2–3 sentence brief |
 
 **Model**: decided by `LLM_MODEL` in `backend/.env` (same for the provider — see "Local
 development"); the model name in the footer comes from `/health`'s `ai_config` and is never
 hard-coded.
 
-**Degradation**: when a data source or web search is unavailable, a service returns an explicit
-"unavailable" status and falls back to database / RSS content — it **never** invents data.
+**Degradation**: when a data source is unavailable, the model is unconfigured, the budget is spent
+or output parsing fails, a skill returns its declared empty shape (`fallback`) with the reason in
+the contract; the page honestly shows "temporarily unavailable" and never invents data. Every
+degradation can be found in the run ledger with its status and timestamp.
 
 When the frontend has no data it **shows "temporarily unavailable" with the reason** and no
 built-in numbers or conclusions. This used to be documentation only: each section carried its
@@ -1324,12 +1382,12 @@ capabilities **do not exist**; please do not read the project as if they did:
 
 | Rumoured capability | Reality |
 |---|---|
-| Multi-agent collaboration | 5 **independent single-turn LLM calls**, not agents collaborating: build prompt → `llm.invoke(prompt)` → parse JSON. No tool-calling loop, no agent messages |
+| Multi-agent collaboration | The six Harness skills are **independent single-turn structured analyses**: load data → build prompt → gateway call → parse JSON → validate. Harness is a fixed-kernel execution shell for pluggable skills, not agent orchestration: no tool-calling loop, no inter-agent messages, no autonomous planning |
 | RAG / vector search | no vector store, no embeddings, no retrieval step. Prices and news are pasted into the prompt context |
 | ReAct reasoning loop | not implemented; no Thought / Action / Observation cycle |
 | Live web search | off by default (`LLM_SEARCH_ENABLED=false`). It uses MiMo's plugin-style `web_search`, not a generic OpenAI feature; with the plugin disabled the endpoint returns `HTTP 400 · web search tool found in the request body, but webSearchEnabled is false`, and the service falls back to the RSS news window |
 | Sentiment analysis | none: 2.0.2 removed the dead `sentiment` field from `/news` responses and dropped the `/news/sentiment/summary` endpoint (the DB column and its filter stay for history); the page shows no sentiment conclusions |
-| Redis / message bus / WebSocket / K8s / WAF / auth middleware | none. Caching is in-memory + JSON files |
+| Redis / message bus / WebSocket / K8s / WAF / auth middleware | none. Caching is in-memory + JSON files; the run ledger is a local JSONL file |
 | Trade execution | no broker, no orders, no custody |
 | A quant forecast with a statistical edge | **the forward window is not decidable yet** (1/20 bets at 1d, 0/20 elsewhere). In the historical holdout the direction matched "always long" day by day (+0.0pp) with a negative Brier skill score; the page and the research page report this as-is instead of overselling the model |
 

@@ -82,6 +82,18 @@ SUMMARY_EN: dict[str, str] = {
     "GET /api/gold/factors/bullish": (
         "Bullish factors read straight from the database (no AI call)."
     ),
+    "GET /api/gold/harness": (
+        "Harness runtime overview: current generation (skills / tools manifest and content hash), "
+        "run-ledger summary and call-gate snapshot (read-only, no model call)."
+    ),
+    "GET /api/gold/harness/skills": (
+        "Harness skill manifest: id, version, required tools, gate flag and prompt digest for every "
+        "analysis capability (read-only, no model call)."
+    ),
+    "GET /api/gold/harness/runs": (
+        "Recent harness runs, newest first: status, duration, model call count, fingerprint and "
+        "failure reason (read-only, no model call)."
+    ),
     "GET /api/gold/institution-predictions-ai": (
         "AI analysis of institution views: each bank's latest verifiable gold target, "
         "with its prediction date and source."

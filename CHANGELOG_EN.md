@@ -12,7 +12,48 @@ Versioning follows [Semantic Versioning](https://semver.org/); the format follow
 
 ## [Unreleased]
 
-(Unreleased work for the next round lives here; everything in 2.0.3 is below.)
+(Unreleased work for the next round lives here; everything in 2.1.0 is below.)
+
+---
+
+## [2.1.0] - 2026-12-16
+
+### Changed
+
+- **The analysis layer is rebuilt as a Harness architecture (fixed kernel + declarative skills).**
+  New package `backend/app/harness/`: `contracts.py` (`SkillSpec` / `ToolSpec` / `PromptPlan` /
+  `ParseOutcome` / `HarnessContext` / `RunRecord` / `Generation`), `registry.py` (skill registry +
+  content-addressed generation `gen-<16hex>`), `runtime.py` (`HarnessRuntime.execute`:
+  prepare → blocked check → fingerprint gate → gateway → parse → validate → ledger),
+  `gateway.py` (`ModelGateway`, the only real model-call entry), `tools.py` (`ToolRegistry`:
+  `news_window` / `price_context` / `price_window` / `recent_prices`), `parsing.py` (one JSON
+  extractor), `ledger.py` (append-only run ledger `cache/harness_runs.jsonl`, last 400 lines kept).
+- **Six declarative skills** (`app/harness/skills/`): bullish factors, bearish factors,
+  institutional views, investment advice, market summary and news translation; prompt templates
+  moved to a single source of truth in `skills/_templates.py`, their digest is part of the generation hash.
+- **The five analysis services' `analyze` now builds a `HarnessContext` and calls
+  `get_runtime().execute()`**, removing ~1,100 lines of duplicated gating / retry / parsing
+  boilerplate; class names, `GATE_KEY`, `_ANALYSIS_KEY`, cache keys and response contracts are
+  unchanged. `news_translation.translate_pending()` runs through the same runtime
+  (`force=True, raise_errors=True`), keeping the budget-exhausted and call-failed report strings.
+- **Shared pure functions extracted into neutral modules**: `services/claim_guard.py` (institutional
+  claim honesty guard) and `services/advice_contract.py` (investment advice contract normalisation);
+  the original services re-export the same names.
+- **New read-only observation endpoints**: `GET /api/gold/harness`, `GET /api/gold/harness/skills`,
+  `GET /api/gold/harness/runs?limit=`; `docs/API.md` and `docs/en/api.md` regenerated accordingly.
+- **Docs rewritten**: `README.md` / `README_EN.md` (2.1.0 banner, Harness architecture section,
+  directory layout, documentation map, workflow, skill notes and honest statement),
+  `docs/ARCHITECTURE.md` / `docs/en/architecture.md` (section 3 rewritten as the Harness
+  architecture; sections 11–14 kept), `docs/00-产品方向.md` / `docs/en/product-direction.md`,
+  `AGENTS.md` red line 3, `CONTRIBUTING.md` / `CONTRIBUTING_EN.md`.
+- Version 2.0.3 → 2.1.0 (`backend/app/main.py`, `app/package.json`, `app/package-lock.json`).
+
+### Added
+
+- `backend/tests/unit/test_harness.py`: 15 cases covering gate skip, empty results not recording a
+  fingerprint, parse failure, blocked before any model call, budget-exhausted fallback,
+  `raise_errors`, tool dispatch and recording, built-in registry aligned with service keys,
+  content-addressed generation, ledger and observation endpoints.
 
 ---
 

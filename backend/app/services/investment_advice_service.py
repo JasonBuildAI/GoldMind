@@ -5,6 +5,12 @@ from sqlalchemy.orm import Session
 from concurrent.futures import ThreadPoolExecutor
 import asyncio
 
+from app.harness.contracts import HarnessContext
+from app.harness.registry import get_runtime
+from app.harness.skills.investment_advice import (
+    InvestmentAdviceSkill,
+    default_advice,
+)
 from app.services.news_service import NEWS_PROMPT_LIMIT, format_news_for_prompt
 from app.services.analysis_input import CAPABILITY_NOTE, load_analysis_news
 from app.utils import timeutil
@@ -15,11 +21,7 @@ from app.services import price_basis
 from app.services.cache_manager import CacheManager, AI_ANALYSIS_CACHE_TTL
 from app.services.single_flight import single_flight
 from app.services.institution_prediction_service import usable_institution_predictions
-from app.services.llm_provider import (
-    describe_completion,
-    get_chat_llm,
-    invoke_with_retries,
-)
+from app.services.llm_provider import get_chat_llm
 import json
 import logging
 from loguru import logger
@@ -34,45 +36,13 @@ _executor = ThreadPoolExecutor(max_workers=2)
 GATE_KEY = "investment_advice"
 
 
-# 响应契约要求的顶层键与缺省值（schemas/analysis_ai.InvestmentAdviceAIResponse）。
-ADVICE_CONTRACT_DEFAULTS: Dict[str, Any] = {
-    "market_assessment": {},
-    "strategies": [],
-    "core_principles": [],
-    "risk_warning": "",
-    "disclaimer": "",
-}
-
-
-def normalize_advice_result(result: Any) -> Dict[str, Any]:
-    """把模型（或缓存）结果补齐到响应契约的形状；缺字段给空值，不编内容。
-
-    2026-10-03 真实栈验收实测：模型这份输出漏吐 `disclaimer`（截断重试后的
-    输出没带全键），缓存里就一直缺这个键；响应模型校验失败，接口整个 500。
-    与 `last_updated` 的兜底同属一类问题：**模型漏键不能变成接口崩溃**。
-    这里只做形状归一（dict / list / str），不填充任何具体数字或文案。
-    """
-    if not isinstance(result, dict):
-        return dict(ADVICE_CONTRACT_DEFAULTS)
-    normalized = dict(result)
-    for key, default in ADVICE_CONTRACT_DEFAULTS.items():
-        value = normalized.get(key)
-        if isinstance(default, dict) and not isinstance(value, dict):
-            normalized[key] = {}
-        elif isinstance(default, list) and not isinstance(value, list):
-            normalized[key] = []
-        elif isinstance(default, str) and not isinstance(value, str):
-            normalized[key] = "" if value is None else str(value)
-    return normalized
-
-
-def advice_has_content(result: Dict[str, Any]) -> bool:
-    """是否真的产出了可展示的策略内容（空结构按失败处理，下轮重试）。"""
-    return bool(
-        result.get("market_assessment")
-        or result.get("strategies")
-        or result.get("risk_warning")
-    )
+# 响应契约的归一 / 判据在 advice_contract（服务与技能共用的中立模块）；
+# 这里原样再导出，旧的 `from app.services.investment_advice_service import ...` 仍然可用。
+from app.services.advice_contract import (  # noqa: E402
+    ADVICE_CONTRACT_DEFAULTS,
+    advice_has_content,
+    normalize_advice_result,
+)
 
 
 class InvestmentAdviceAnalyzer:
@@ -218,212 +188,57 @@ class InvestmentAdviceAnalyzer:
     ) -> Dict[str, Any]:
         """分析市场数据并生成投资建议。
 
-        `force=True`（用户显式刷新）跳过输入指纹门控。
+        取数仍由本类的 `_fetch_*` / `_format_*` 方法完成（测试与子类的接缝）；
+        是否调用模型、输入指纹门控、模型调用、解析归一与运行账本全部交给
+        ``app.harness.runtime``。`force=True`（用户显式刷新）跳过输入指纹门控。
         """
         try:
             recent_news = self._fetch_recent_news(db)
             window = self._fetch_window_data(db)
             recent_prices = self._fetch_recent_prices(db)
-            
+
             price_block = (
                 self._format_window_block(window)
             ) if window else "暂无行情数据（数据库里没有可用的金价记录）"
 
             news_content = self._format_news(recent_news)
             prices_content = self._format_prices(recent_prices)
+            usable_institutions = usable_institution_predictions(institution_predictions)
 
-            if not (
+            has_input = bool(
                 bullish_factors
                 or bearish_factors
-                or usable_institution_predictions(institution_predictions)
+                or usable_institutions
                 or recent_news
-            ):
+            )
+            if not has_input:
                 logger.info("[InvestmentAdvice] 缺少可分析输入，跳过 LLM，返回数据不足说明")
-                return self.insufficient_data_advice(window)
 
             bullish_content = json.dumps(bullish_factors, ensure_ascii=False, indent=2) if bullish_factors else "暂无数据"
             bearish_content = json.dumps(bearish_factors, ensure_ascii=False, indent=2) if bearish_factors else "暂无数据"
-            usable_institutions = usable_institution_predictions(institution_predictions)
             institution_content = json.dumps(usable_institutions, ensure_ascii=False, indent=2) if usable_institutions else "暂无数据"
-            
-            prompt_template = f"""你是一位资深的黄金投资顾问，拥有20年以上的贵金属市场分析经验。你的投资风格偏向保守稳健，注重风险控制和长期价值投资。
 
-{CAPABILITY_NOTE}
-
-你的任务是基于当前市场数据，为不同风险偏好的投资者生成具体、实用、保守的投资策略建议。
-
-## 当前市场数据
-
-### 1. 实时金价数据
-{price_block}
-
-### 2. 市场状态
-{market_status}
-
-### 3. 近期价格走势（最近10天）
-{prices_content}
-
-### 4. 看涨因子分析
-{bullish_content}
-
-### 5. 看跌因子分析
-{bearish_content}
-
-### 6. 机构预测汇总
-{institution_content}
-
-### 7. 24小时内相关新闻
-{news_content}
-
-## 你的任务
-
-请基于以上数据，生成三个层级的投资策略建议。你的建议必须：
-1. **保守稳健** - 优先考虑资本保全，而非追求高收益
-2. **具体可操作** - 在数据支持的前提下给出配置比例与点位；数据不足时如实说明
-3. **风险导向** - 充分提示每种策略的风险和适用条件
-4. **结合当前市场** - 根据当前金价位置和市场状态调整建议
-
-请严格按照以下JSON格式返回分析结果：
-
-{{
-    "market_assessment": {{
-        "current_position": "当前金价处于什么位置（高位/中位/低位）",
-        "risk_level": "当前市场风险等级（low/medium/high）",
-        "recommended_approach": "总体建议（积极/谨慎/观望）",
-        "key_considerations": ["当前投资需要重点关注的3个因素"]
-    }},
-    "strategies": [
-        {{
-            "type": "conservative",
-            "title": "保守配置策略",
-            "description": "适合风险厌恶型投资者，追求资产保值和稳定收益",
-            "allocation": "资产配置的X-Y%",
-            "timeframe": "建议持有周期",
-            "risk_level": "low",
-            "entry_strategy": {{
-                "current_price_assessment": "对当前价位的评估",
-                "recommended_entry_range": "建议入场价位区间",
-                "entry_timing": "入场时机建议（立即/等待回调/分批）",
-                "position_building": "具体建仓方案（如：分3批，每批间隔X美元）"
-            }},
-            "exit_strategy": {{
-                "profit_target": "建议止盈价位或涨幅",
-                "stop_loss": "建议止损价位或跌幅",
-                "rebalancing_trigger": "触发再平衡的条件"
-            }},
-            "pros": ["该策略的3-4个优势"],
-            "cons": ["该策略的3-4个风险/劣势"],
-            "suitable_for": ["适合该策略的投资者特征"],
-            "execution_steps": ["具体执行步骤1", "具体执行步骤2", "具体执行步骤3"]
-        }},
-        {{
-            "type": "balanced",
-            "title": "均衡配置策略",
-            "description": "适合有一定经验的投资者，在风险和收益之间寻求平衡",
-            "allocation": "资产配置的X-Y%",
-            "timeframe": "建议持有周期",
-            "risk_level": "medium",
-            "entry_strategy": {{
-                "current_price_assessment": "对当前价位的评估",
-                "recommended_entry_range": "建议入场价位区间",
-                "entry_timing": "入场时机建议",
-                "position_building": "具体建仓方案"
-            }},
-            "exit_strategy": {{
-                "profit_target": "建议止盈价位或涨幅",
-                "stop_loss": "建议止损价位或跌幅",
-                "rebalancing_trigger": "触发再平衡的条件"
-            }},
-            "pros": ["该策略的3-4个优势"],
-            "cons": ["该策略的3-4个风险/劣势"],
-            "suitable_for": ["适合该策略的投资者特征"],
-            "execution_steps": ["具体执行步骤1", "具体执行步骤2", "具体执行步骤3"]
-        }},
-        {{
-            "type": "opportunistic",
-            "title": "机会型策略",
-            "description": "适合风险承受能力较强、能够承受短期波动的投资者，捕捉市场机会",
-            "allocation": "资产配置的X-Y%（保守建议，不超过10%）",
-            "timeframe": "建议持有周期",
-            "risk_level": "high",
-            "entry_strategy": {{
-                "current_price_assessment": "对当前价位的评估",
-                "recommended_entry_range": "建议入场价位区间",
-                "entry_timing": "入场时机建议",
-                "position_building": "具体建仓方案"
-            }},
-            "exit_strategy": {{
-                "profit_target": "建议止盈价位或涨幅",
-                "stop_loss": "建议止损价位或跌幅",
-                "rebalancing_trigger": "触发再平衡的条件"
-            }},
-            "pros": ["该策略的3-4个优势"],
-            "cons": ["该策略的3-4个风险/劣势"],
-            "suitable_for": ["适合该策略的投资者特征"],
-            "execution_steps": ["具体执行步骤1", "具体执行步骤2", "具体执行步骤3"]
-        }}
-    ],
-    "core_principles": [
-        {{
-            "title": "风险管理",
-            "description": "基于当前市场状况的风险管理建议"
-        }},
-        {{
-            "title": "仓位控制",
-            "description": "具体的仓位控制原则"
-        }},
-        {{
-            "title": "再平衡策略",
-            "description": "何时以及如何调整持仓"
-        }},
-        {{
-            "title": "心理准备",
-            "description": "投资者应该有的心态准备"
-        }}
-    ],
-    "risk_warning": "针对当前市场的风险提示",
-    "disclaimer": "标准免责声明"
-}}
-
-重要提示：
-1. 所有建议必须基于提供的市场数据，不能编造
-2. 配置比例要保守，建议不超过资产的15-20%
-3. 入场价位区间只能来自数据可支持的位置；数据不足时如实写「数据不足，无法给出区间」，不得为了满足格式编造精确数字
-4. 止盈 / 止损同理：给不出可靠依据时如实说明，不得编造
-5. 风险提示要充分且具体"""
-            
-            # 输入指纹门控（2.0.2 第 19 条）：该 prompt 全部由数据组成，
-            # 没有逐次易变的时间戳，因此 volatile 为空。
-            fingerprint = llm_gate.prompt_fingerprint(prompt_template)
-            if not force:
-                skipped = llm_gate.gate.skip_if_unchanged(
-                    GATE_KEY, fingerprint, self.cache
-                )
-                if skipped is not None:
-                    return skipped
-
-            response = invoke_with_retries(self.llm, prompt_template)
-            
-            try:
-                content = response.content
-                if "```json" in content:
-                    json_str = content.split("```json")[1].split("```")[0].strip()
-                elif "```" in content:
-                    json_str = content.split("```")[1].split("```")[0].strip()
-                else:
-                    json_str = content.strip()
-                
-                result = normalize_advice_result(json.loads(json_str))
-                # 只有解析出真内容才记录指纹（与多空 / 机构同一约定）：
-                # 空结构按失败处理、下轮重试；形状已归一，缺键不会再打崩接口。
-                if advice_has_content(result):
-                    llm_gate.gate.record(GATE_KEY, fingerprint)
-                return result
-                
-            except json.JSONDecodeError as e:
-                logger.error(f"JSON解析错误: {e}（{describe_completion(response)}）")
-                return self.get_default_advice()
-                
+            ctx = HarnessContext(
+                skill_id=GATE_KEY,
+                db=db,
+                llm_factory=lambda: self.llm,
+                cache=self.cache,
+                params={
+                    "has_input": has_input,
+                    "insufficient_payload": (
+                        None if has_input else self.insufficient_data_advice(window)
+                    ),
+                    "capability_note": CAPABILITY_NOTE,
+                    "price_block": price_block,
+                    "market_status": market_status,
+                    "prices_content": prices_content,
+                    "bullish_content": bullish_content,
+                    "bearish_content": bearish_content,
+                    "institution_content": institution_content,
+                    "news_content": news_content,
+                },
+            )
+            return get_runtime().execute(InvestmentAdviceSkill(), ctx, force=force)
         except Exception as e:
             logger.error(f"投资建议分析失败: {e}")
             return self.get_default_advice()
@@ -434,13 +249,7 @@ class InvestmentAdviceAnalyzer:
         这里以前返回三档写死的策略，还带着「等待金价回调至2700-2750美元区间」
         这类具体点位。编造投资点位比编造新闻更危险，直接删掉。
         """
-        return {
-            "market_assessment": {},
-            "strategies": [],
-            "core_principles": [],
-            "risk_warning": "",
-            "disclaimer": "",
-        }
+        return default_advice()
 
 
 class InvestmentAdviceService:

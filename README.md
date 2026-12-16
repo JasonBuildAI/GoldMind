@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v2.0.3-brightgreen?style=flat-square" alt="Version">
-  <img src="https://img.shields.io/badge/released-2026--10--03-success?style=flat-square" alt="Release date">
+  <img src="https://img.shields.io/badge/version-v2.1.0-brightgreen?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/released-2026--12--16-success?style=flat-square" alt="Release date">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License">
   <img src="https://img.shields.io/badge/SQLite-零配置复现-003B57?style=flat-square&logo=sqlite" alt="SQLite">
   <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python" alt="Python">
@@ -26,47 +26,50 @@
 
 <!-- ⬇️⬇️⬇️ 发布横幅：改版本时这几行一起改 ⬇️⬇️⬇️ -->
 
-<h1 align="center">🎉 GoldMind 2.0.3 正式发布</h1>
+<h1 align="center">🎉 GoldMind 2.1.0 正式发布</h1>
 
-<h2 align="center">GoldMind 2.0.3 is here</h2>
+<h2 align="center">GoldMind 2.1.0 is here</h2>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v2.0.3-FFD700?style=for-the-badge" alt="v2.0.3">
-  <img src="https://img.shields.io/badge/released-2026--10--03-2EA043?style=for-the-badge" alt="2026-10-03">
+  <img src="https://img.shields.io/badge/release-v2.1.0-FFD700?style=for-the-badge" alt="v2.1.0">
+  <img src="https://img.shields.io/badge/released-2026--12--16-2EA043?style=for-the-badge" alt="2026-12-16">
 </p>
 
 <p align="center">
-  <strong>界面重写为 Vue 3 的 macOS 双栏：左侧栏常驻速览与数据新鲜度，消息升为一等板块，每个价格都标出「什么时候的」。</strong><br>
-  <em>The UI is rewritten in Vue 3 as a macOS two-column shell: a persistent sidebar with the brief and data freshness, messages as a first-class section, and a timestamp on every price.</em><br><br>
+  <strong>分析层整体重构为 Harness 架构：固定内核 + 声明式技能 + 数据工具 + 不可变代际 + 运行账本，不再是五个各自为政的服务。</strong><br>
+  <em>The analysis layer is rebuilt as a Harness architecture: a fixed kernel plus declarative skills, data tools, immutable generations and a run ledger.</em><br><br>
   📋 <a href="./CHANGELOG.md">更新日志 CHANGELOG</a> ·
   🌍 <a href="./CHANGELOG_EN.md">Changelog (EN)</a> ·
-  🚀 <a href="https://github.com/JasonBuildAI/GoldMind/releases/tag/v2.0.3">GitHub Release v2.0.3</a>
+  🚀 <a href="https://github.com/JasonBuildAI/GoldMind/releases/tag/v2.1.0">GitHub Release v2.1.0</a>
 </p>
 
 <!-- ⬆️⬆️⬆️ 发布横幅结束 ⬆️⬆️⬆️ -->
 
 ---
 
-## 🆕 2.0.3 带来了什么
+## 🆕 2.1.0 带来了什么
 
-2.0.3 的目标只有一句话：**把前端重写成 Vue 3 的 macOS 双栏，并让每个数字都说清「这是什么时候的」**。
-信息架构随之重排，README 的截图也按新界面重拍成表格化卡片。
+2.1.0 只做一件事：**把「五个各自实现了门控、重试、解析、校验与降级的分析服务」收敛成一套 Harness 架构**。
+内核固定不变（运行时 / 注册表 / 模型网关 / 门控 / 账本），其余一切以声明式技能与数据工具接入。
 
-| 方向 | 2.0.2 | 2.0.3 |
+| 方向 | 2.0.3 | 2.1.0 |
 |---|---|---|
-| 前端 | React 19，正文居中收窄到 1180px | **Vue 3 + Pinia 重写**：左侧栏 + 内容区两栏铺满，macOS / HIG 视觉语言（分层表面、发丝线、系统字体栈），前端产物 863 kB → 312 kB |
-| 消息 | 「驱动」下面的一块 | **一等板块**（`#messages`）：24 小时 / 7 天 / 30 天三个窗口各取前 10 条；英文来源每条配**中文标题与 2–3 句导语**（模型只压缩原文已有的事实，英文原样保留可逐条核对） |
-| 金价口径 | 每个价格带 `basis` 与 as-of | 再加**刷新时间**：今日速览、报价卡、今日结论与公允价值逐处显示「这个价是什么时候的」 |
-| 研究页 | 回看板只能靠导航里的一个文字项 | 左栏顶部「‹ 返回看板」按钮，两个入口的字标本身就是回主页的链接 |
-| 界面自检 | 只有 happy-dom 单测（没有排版引擎） | 新增真浏览器版式自检 `verify_layout.mjs`（1440×900 / 390×844 两档实测）+ 三条渲染守卫（禁用词、页面结构、设计令牌） |
-| 截图 | 14 张旧 React 版式的图 | **15 张当前界面**：旧 `price-chart` 长图拆成「行情」+「走势」两屏，`market-summary` 并入首屏，新增「消息」一屏；README 改成总览表 + 卡片表，机构标记按字标渲染、不再挂碎图 |
+| 分析层结构 | 5 个分析服务各自实现一遍 prompt 门控、重试循环、JSON 解析、输出校验与降级分支 | **`backend/app/harness/` 统一运行时**：服务只保留取数、缓存与落库接缝，执行交给 `HarnessRuntime.execute()` |
+| 扩展方式 | 新增一类分析 = 复制粘贴六七百行 → 改路由器 / 调度器 / 启动引导 | 在 `app/harness/skills/` 写一个**声明式技能**（契约 + prompt + 解析 + 降级形状），注册进注册表即进入代际清单，无需改内核 |
+| 模型调用 | 各服务直接 `invoke_with_retries` | **`ModelGateway` 唯一真实调用入口**（预算、重试、调用计数都在这层），底层客户端仍由 `llm_provider` 统一构造 |
+| 数据取数 | SQL 与上下文格式化内联在各服务里 | **`ToolRegistry` 四个数据工具**：`news_window` / `price_context` / `price_window` / `recent_prices`，技能声明依赖、运行时记录调用 |
+| 可观测性 | 只有散落日志与门控 JSON 文件 | **不可变代际 `gen-<哈希>` + 追加式运行账本** `cache/harness_runs.jsonl`，新增只读接口 `/api/gold/harness`、`/harness/skills`、`/harness/runs` |
+| 提示词真源 | prompt 模板内嵌在服务类里 | 集中到 `app/harness/skills/_templates.py`，prompt 摘要计入代际哈希，改一个字版本就变 |
+| 共享纯函数 | 机构诚实性清洗、建议契约归一埋在服务内部 | 抽出中立模块 `services/claim_guard.py` 与 `services/advice_contract.py`，原服务保留同名再导出 |
+| 代码量 | 5 个服务共约 3,600 行，样板重复 | 服务侧删减约 1,100 行重复样板，新增 `harness/` 约 2,000 行带契约的实现与 15 项单元测试 |
 
-2.0.2 的改动（全自动运行、LLM 门控、价格口径……）见 [CHANGELOG](./CHANGELOG.md) 的 `[2.0.2]` 一节。
+2.0.3 的改动（Vue 3 双栏、消息板块、中文导语……）见 [CHANGELOG](./CHANGELOG.md) 的 `[2.0.3]` 一节。
 
 ---
 
 <p align="center">
   <a href="#-项目概述">项目概述</a> •
+  <a href="#-harness-架构">Harness 架构</a> •
   <a href="#-量化策略">量化策略</a> •
   <a href="#-快速开始">快速开始</a> •
   <a href="#-常用命令">常用命令</a> •
@@ -98,12 +101,13 @@
 LLM 供应商**不写死**：任何 OpenAI 兼容端点（OpenAI / DeepSeek / 通义 / Kimi /
 Ollama 本地模型 / 小米 MiMo ……）都能接 —— 改 `backend/.env` 里的
 `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` 三项即可，所有 LLM 客户端统一经
-`backend/app/services/llm_provider.py` 构造。三项缺任意一项都算「未配置」，
+`backend/app/services/llm_provider.py` 构造，所有分析调用统一经
+`backend/app/harness/gateway.py` 的 `ModelGateway` 发出。三项缺任意一项都算「未配置」，
 各区块如实显示「暂不可用」，不会退回任何内置内容。
 
-付费调用有空门控（`backend/app/services/llm_gate.py`）：prompt 去掉易变的
-时间戳后做 sha256 指纹，**输入没变且缓存还在时直接复用，不再调用模型**；
-`POST .../refresh` 是显式刷新，不受指纹限制。每日调用次数由
+付费调用有空门控（`backend/app/services/llm_gate.py`）：prompt 去掉易变的时间戳后做 sha256 指纹，
+**输入没变且缓存还在时直接复用，不再调用模型**（由 Harness 运行时在调用网关前执行）；
+`POST .../refresh` 是显式刷新（`force=True`），不受指纹限制。每日调用次数由
 `LLM_DAILY_CALL_BUDGET` 封顶（默认 200，设 0 表示不设上限）——超限时该轮分析
 如实显示「暂不可用」并说明原因，不会为了填满页面继续花钱。状态文件在
 `backend/cache/llm_gate.json`（gitignored，不入库）。
@@ -115,28 +119,63 @@ Ollama 本地模型 / 小米 MiMo ……）都能接 —— 改 `backend/.env` �
 > 📌 产品边界与已知限制见 [`docs/00-产品方向.md`](docs/00-产品方向.md)。
 > **该文档中标记为「目标」的能力尚未实现，请勿当作已有功能。**
 
-### 🧩 实际的分析链路
+### 🧩 Harness 架构
+
+GoldMind 的分析层不是固定流水线框架（更不是早期文档里写的「LangChain 多 Agent」），而是一套
+**Harness 架构**：固定内核 + 声明式技能 + 数据工具 + 不可变代际快照 + 追加式运行账本。
+设计借鉴了作者另一个项目 Hearth OS 的 harness 原则 —— **内核固定，能力皆可插拔**；
+但执行模型保持克制：每次运行是一次**单轮结构化分析**，不做多轮 ReAct 循环，也没有 Agent 间通信。
 
 ```
-行情采集 ──► SQLite ──┐
-RSS 新闻 ──► SQLite ──┼──► 拼装 prompt ──► llm.invoke() ──► 解析 JSON ──► 缓存 ──► 前端看板
-                     │
-                     └──► （可选）插件式 web_search（LLM_SEARCH_ENABLED，默认关）
-
-公开数据源 ──► 因子观测表 ──► 滚动 z 分数 ──► 分尺度权重合成 ──► 一份校准分布 ──► 量化预测
-（财政部 / 纽联储 / CFTC /        │（当前值 + 追加式修订流水，--as-of 可重建历史面板）
- Yahoo / RSS，全部免密钥）        │
-                                  ├──► 走查式回测（独立下注 / HAC / 四段样本期 / 分档覆盖率）
-                                  └──► 监测仪表盘（22 行水位，含 6 条不给方向的信息行）
+定时任务 / 手动刷新
+        │
+        ▼
+┌──────────────────────── Harness 内核（固定，不可替换，backend/app/harness/）────────────────────────┐
+│  HarnessRuntime.execute(skill, ctx, force)                                                         │
+│    prepare ──► blocked 检测 ──► 指纹门控 ──► ModelGateway.invoke ──► skill.parse ──► 校验 ──► 记账    │
+│       │                           │                 │                    │                        │
+│  SkillRegistry              llm_gate（指纹+预算）  llm_provider      技能级校验                 RunLedger │
+│  不可变 Generation 快照                                 （重试/预算计数）                  runs.jsonl   │
+└───────┼────────────────────────────────────────────────────────────────────────────────────────────┘
+        │
+   skills/*.py（6 个声明式技能）   ToolRegistry（4 个只读数据工具）   任意 OpenAI 兼容 LLM 端点
 ```
 
-| 分析服务 | 输入 | 输出 |
+内核五件套，全部在 `backend/app/harness/` 下，技能不拥有、也不能绕过它们：
+
+| 内核部件 | 文件 | 职责 |
 |---|---|---|
-| 看涨因子 | 最近 24h 新闻（高权威消息 + RSS，去重合并）+ 金价 | 5 个看涨因子 |
-| 看跌因子 | 最近 24h 新闻（高权威消息 + RSS，去重合并）+ 金价 | 5 个看跌因子 |
-| 机构观点 | 最近 30 天新闻（同上）+（搜索） | 四家机构最近一次可核实的预测（含日期与来源） |
-| 投资建议 | 市场状态 + 多空因子 + 机构观点 + 最近新闻（同上） | 保守/均衡/机会三档策略 |
-| 市场总结 | 上述全部 | 核心逻辑、风险、综合判断 |
+| 运行时 | `runtime.py` | 唯一执行路径：`prepare → blocked → 指纹门控 → 网关 → parse → 过滤 → 写缓存 → 记账`；默认永不抛异常，失败降级为技能声明的 `fallback` |
+| 注册表与代际 | `registry.py` | 拼装 `SkillSpec` / `ToolSpec` / prompt 摘要为内容寻址哈希 `gen-<16hex>`，进程级只读快照，可随时比对线上是哪一代 |
+| 模型网关 | `gateway.py` | 真实模型调用的**唯一入口**：包装 `llm_provider.invoke_with_retries`，统一预算扣减、重试与调用计数 |
+| 契约与解析 | `contracts.py` / `parsing.py` | `SkillSpec`、`PromptPlan`、`RunRecord` 等强类型契约；统一 JSON 提取（直解析 → 代码围栏 → 首尾花括号） |
+| 工具与账本 | `tools.py` / `ledger.py` | `ToolRegistry` 提供 `news_window` / `price_context` / `price_window` / `recent_prices`；账本把每次运行追加到 `cache/harness_runs.jsonl`（最多保留最近 400 行） |
+
+六个内置技能（`backend/app/harness/skills/`），每个都是「取数 → prompt → 解析 → 校验 → 降级形状」的声明：
+
+| 技能 id | 名称 | 依赖工具 | 输出 | 宿主服务（取数 / 缓存 / 落库） |
+|---|---|---|---|---|
+| `bullish_factors` | 看涨因子 | `news_window` + `price_context` | 最多 5 条看涨因子 + 总结 | `bullish_factor_service.py` |
+| `bearish_factors` | 看跌因子 | `news_window` + `price_context` | 最多 5 条看跌因子 + 总结 | `bearish_factor_service.py` |
+| `institution_predictions` | 机构观点 | `news_window` | 四家机构最近一次可核实的预测（含日期与来源） | `institution_prediction_service.py` |
+| `investment_advice` | 投资建议 | `news_window` + `price_window` + `recent_prices` | 保守 / 均衡 / 机会三档策略 + 风险提示 | `investment_advice_service.py` |
+| `market_summary` | 市场总结 | —（输入由调用方组装） | 核心逻辑 + 风险 + 综合判断 | `market_summary_service.py` |
+| `news_translation` | 消息翻译 | — | 英文标题与摘要 → 中文标题 + 2–3 句中文导语 | `news_translation.py` |
+
+一次运行固定经过五步：
+
+1. **prepare**：技能经 `ctx.tool(...)` 取数并生成 prompt；若没有任何可用新闻或输入，在调用模型**之前**返回 `blocked`（如 `blocked:no_news`），台账记录、不花钱。
+2. **指纹门控**：prompt 中易变的值（如时间）显式声明为 volatile，替换占位后做 sha256；输入未变且缓存仍在 → 直接复用（`skipped_unchanged`）；用户点「重新分析」时 `force=True` 绕过。
+3. **ModelGateway.invoke**：唯一真实调用入口；`llm_provider` 负责按 `LLM_*` 构造客户端，`llm_gate` 负责每日预算与调用计数；预算用尽 → `budget_exceeded` 降级。
+4. **parse 与校验**：统一 JSON 提取，再走技能自己的校验（因子四层校验、投资建议契约归一 `advice_contract.py`、市场总结机构诚实性清洗 `claim_guard.py`）；只有解析成功且有实质内容才记录指纹并写缓存，空壳结果不会被永久跳过。
+5. **记账**：把 `RunRecord`（run_id / 技能 / generation / 状态 / 耗时 / 模型调用数 / 指纹 / 工具调用）追加进 `harness_runs.jsonl`。
+
+随之而来的两件新能力：
+
+- **代际可追溯**：技能清单、工具清单与每个技能的 prompt 摘要一起算出内容哈希 `gen-xxxxxxxxxxxxxxxx`；改一句 prompt，代际就变，线上跑的是哪一代一目了然。
+- **只读观测接口**（不调用模型）：`GET /api/gold/harness` 总览、`GET /api/gold/harness/skills` 技能清单、`GET /api/gold/harness/runs?limit=20` 最近运行记录。
+
+**加一个新技能**只需：在 `app/harness/skills/` 新增一个模块，声明 `SkillSpec` 与 `prepare / parse / fallback`，在 `skills/__init__.py` 注册 —— 不需要改运行时、路由或调度器。
 
 > 新闻输入 = `gold_news` 与消息板块（13 个高权威源）按规范化 URL 去重合并，消息板块优先；
 > prompt 里每条给「标题 + 清洗截断后的摘要」。新闻、价格上下文与能力声明由同一份
@@ -1086,6 +1125,8 @@ python scripts/smoke_llm.py
 
 ---
 
+---
+
 ## 🗂️ 目录结构
 
 ```
@@ -1107,22 +1148,32 @@ GoldMind/
 │   └── package.json
 ├── backend/                      # 后端（FastAPI + SQLAlchemy；默认 SQLite 单文件）
 │   ├── app/
+│   │   ├── harness/             # **分析层 Harness：固定内核 + 声明式技能**
+│   │   │   ├── contracts.py     # SkillSpec / ToolSpec / PromptPlan / RunRecord / Generation
+│   │   │   ├── registry.py      # 技能注册表 + 不可变代际（内容寻址 gen-<哈希>）
+│   │   │   ├── runtime.py       # HarnessRuntime：门控 → 网关 → 解析 → 校验 → 记账
+│   │   │   ├── gateway.py       # ModelGateway：唯一真实模型调用入口（预算 / 重试 / 计数）
+│   │   │   ├── tools.py         # ToolRegistry：news_window / price_context / price_window / recent_prices
+│   │   │   ├── parsing.py       # 统一 JSON 提取（直解析 → 代码围栏 → 花括号切片）
+│   │   │   ├── ledger.py        # 追加式运行账本 cache/harness_runs.jsonl
+│   │   │   └── skills/          # 6 个声明式技能 + prompt 模板真源 _templates.py
 │   │   ├── services/            # 业务逻辑
-│   │   │   ├── llm_provider.py                     # **LLM 调用的唯一入口**
-│   │   │   ├── institution_prediction_service.py   # 机构观点（含机构注册表）
-│   │   │   ├── news_digest.py                      # 消息板块：抓取 / 确定性评分 / 三窗口 Top10（评分不调用 LLM）
-│   │   │   ├── news_translation.py                 # 消息中文化：批量翻译标题与摘要（唯一新增的 LLM 调用点）
-│   │   │   ├── analysis_input.py                   # 分析输入包：新闻去重合并 + 价格上下文 + 能力声明
-│   │   │   └── quant/                              # 量化引擎：sources / derive / storage /
-│   │   │                                           #   sync / engine / decompose / scenarios /
-│   │   │                                           #   backtest / monitor / screen /
-│   │   │                                           #   preregistered / stats / service
-│   │   ├── routers/             # API 路由
+│   │   │   ├── llm_provider.py  # **LLM 客户端构造的唯一入口**（OpenAI 兼容端点）
+│   │   │   ├── llm_gate.py      # 输入指纹与每日调用预算
+│   │   │   ├── claim_guard.py   # 机构观点诚实性守卫（中立纯函数）
+│   │   │   ├── advice_contract.py # 投资建议契约归一（中立纯函数）
+│   │   │   ├── news_digest.py   # 消息板块：抓取 / 确定性评分 / 三窗口 Top10（评分不调用 LLM）
+│   │   │   ├── analysis_input.py # 分析输入包：新闻去重合并 + 价格上下文 + 能力声明
+│   │   │   └── quant/           # 量化引擎：sources / derive / storage /
+│   │   │                        #   sync / engine / decompose / scenarios /
+│   │   │                        #   backtest / monitor / screen /
+│   │   │                        #   preregistered / stats / service
+│   │   ├── routers/             # API 路由（含 harness.py 只读观测接口）
 │   │   ├── models/ schemas/     # 数据模型与响应契约
 │   │   ├── tasks/ scheduler.py  # 定时任务（含唯一时区口径）
 │   │   └── utils/timeutil.py    # **「现在」与「今天」的唯一来源**
 │   ├── scripts/                 # 迁移、回填、研究台、因子闸门、文档生成、冒烟与开发工具
-│   ├── tests/                   # unit / integration / e2e
+│   ├── tests/                   # unit / integration / e2e（含 harness 与文档守卫测试）
 │   ├── schema.sql               # MySQL（可选路径）建表脚本；SQLite 走模型 create_all
 │   ├── goldmind.db              # 默认 SQLite 库（运行时生成，已被 .gitignore 忽略）
 │   └── requirements*.txt
@@ -1152,14 +1203,14 @@ GoldMind/
 |---|---|---|---|
 | [`AGENTS.md`](AGENTS.md) | —（保持中文） | 怎么干活：规矩、闸门、流程 | 动手前必读 |
 | [`docs/00-产品方向.md`](docs/00-产品方向.md) | [`docs/en/product-direction.md`](docs/en/product-direction.md) | 产品要做什么；**现状 vs 目标** | 改需求、加功能前 |
-| [`README.md`](README.md) | [`README_EN.md`](README_EN.md) | 目录、命令、配置（本文件） | 找命令 / 配置时 |
+| [`README.md`](README.md) | [`README_EN.md`](README_EN.md) | 目录、命令、配置、Harness 架构速览（本文件） | 找命令 / 配置时 |
 | [`docs/10-密钥与隐私.md`](docs/10-密钥与隐私.md) | [`docs/en/secrets-and-privacy.md`](docs/en/secrets-and-privacy.md) | 密钥规则与历史泄漏处理 | 动配置 / 密钥前 |
 | [`docs/20-前端设计规范.md`](docs/20-前端设计规范.md) | [`docs/en/frontend-design.md`](docs/en/frontend-design.md) | 前端视觉语言：令牌、排版、组件、界面文案规则 | 改前端界面前 |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | [`docs/en/architecture.md`](docs/en/architecture.md) | 架构设计（第十一节是量化引擎） | 动系统结构前 |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | [`docs/en/architecture.md`](docs/en/architecture.md) | 架构设计（第三节 Harness、第十一节量化引擎） | 动系统结构前 |
 | [`docs/API.md`](docs/API.md) | [`docs/en/api.md`](docs/en/api.md) | 接口规范（**两份都由路由表生成**） | 改接口前 |
 | [`CHANGELOG.md`](CHANGELOG.md) | [`CHANGELOG_EN.md`](CHANGELOG_EN.md) | 每个版本改了什么 | 升级前 |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | [`CONTRIBUTING_EN.md`](CONTRIBUTING_EN.md) | 贡献流程 | 提 PR 前 |
-| [`docs/specs/`](docs/specs/) | —（保持中文） | 各轮改动的 spec 与 plan（过程记录，不是第二权威）。本轮量化主线：`2026-10-02-量化策略提升路线图.md`、`2026-10-02-研究台报告.md`、`2026-10-02-量化引擎第三轮预注册.md`、`2026-10-02-量化引擎口径一致性修正.md` | 追溯某轮决定时 |
+| [`docs/specs/`](docs/specs/) | —（保持中文） | 各轮改动的 spec 与 plan（过程记录，不是第二权威）。量化主线：`2026-10-02-量化策略提升路线图.md`、`2026-10-02-研究台报告.md`、`2026-10-02-量化引擎第三轮预注册.md`、`2026-10-02-量化引擎口径一致性修正.md` | 追溯某轮决定时 |
 
 > 📌 `docs/API.md` 与 `docs/en/api.md` **不是手写的** —— 它们由
 > `backend/scripts/gen_api_doc.py` 从 FastAPI 路由表生成，`backend/tests/integration/test_api_doc.py`
@@ -1171,32 +1222,35 @@ GoldMind/
 
 1. **数据采集**：腾讯财经实时金价、新浪财经 ICE 美元指数；历史数据回填支持新浪 / 东方财富 / Yahoo 三源；新闻经 RSS 抓取
 2. **持久化**：金价、美元指数、新闻写入 SQLite（默认单文件；`DATABASE_URL` 可切 MySQL）
-3. **分析**：5 个分析服务各自拼装 prompt → 调用一次 LLM（端点由 `LLM_*` 决定）→ 解析 JSON
+3. **分析**：五个分析服务组装 `HarnessContext` → 交给 `HarnessRuntime` 统一执行（门控 → 网关 → 解析 → 校验 → 记账）→ 结果写回服务缓存
 4. **量化**：公开数据源 → 因子观测（当前值 + 修订流水）→ 滚动 z → 分尺度权重 → 一份校准分布 → 走查式回测与监测表
 5. **缓存**：结果写入内存 + JSON 文件两级缓存（TTL 2 小时），供重启与多进程共享
 6. **展示**：前端每 30 秒轮询行情接口（页面隐藏时暂停），分析结果按需拉取；量化预测落库时一并写入它那个尺度的实测技能状态
 
 ---
 
-## 🤖 分析服务说明
+## 🤖 Harness 技能说明
 
-早期文档把这 5 个服务描述为「LangChain Agent」，与实际实现不符。它们是**独立的单轮
-LLM 调用**：彼此不通信、不共享状态，仅通过缓存与数据库间接关联。所有客户端统一经
-`backend/app/services/llm_provider.py` 构造。
+早期文档把这 5 个服务描述为「LangChain Agent」，与实际实现不符。2.1.0 起它们统一为
+**Harness 技能**：每个技能是声明式的单轮结构化分析，彼此不通信、不共享状态，
+由 `HarnessRuntime` 统一门控、调用、解析与记账；所有模型调用经 `ModelGateway`，
+所有客户端经 `backend/app/services/llm_provider.py` 构造。
 
-| 服务 | 代码位置 | 输入 | 输出 |
-|---|---|---|---|
-| 看涨因子 | `app/services/bullish_factor_service.py` | 最近 24h 新闻 + 金价 | 5 个看涨因子 + 总结 |
-| 看跌因子 | `app/services/bearish_factor_service.py` | 最近 24h 新闻 + 金价 | 5 个看跌因子 + 总结 |
-| 机构观点 | `app/services/institution_prediction_service.py` | 最近 30 天新闻 + 联网搜索 | 四家机构最近一次可核实的预测（含日期与来源） |
-| 投资建议 | `app/services/investment_advice_service.py` | 市场状态 + 多空因子 + 机构观点 | 三档策略 + 风险提示 |
-| 市场总结 | `app/services/market_summary_service.py` | 上述全部 | 核心逻辑 + 风险 + 综合判断 |
+| 技能 | 技能模块 | 宿主服务 | 输入 | 输出 |
+|---|---|---|---|---|
+| 看涨因子 | `app/harness/skills/bullish_factors.py` | `app/services/bullish_factor_service.py` | 最近 24h 新闻 + 金价 | 5 个看涨因子 + 总结 |
+| 看跌因子 | `app/harness/skills/bearish_factors.py` | `app/services/bearish_factor_service.py` | 最近 24h 新闻 + 金价 | 5 个看跌因子 + 总结 |
+| 机构观点 | `app/harness/skills/institution_predictions.py` | `app/services/institution_prediction_service.py` | 最近 30 天新闻 +（可选）联网搜索 | 四家机构最近一次可核实的预测（含日期与来源） |
+| 投资建议 | `app/harness/skills/investment_advice.py` | `app/services/investment_advice_service.py` | 市场状态 + 多空因子 + 机构观点 | 三档策略 + 风险提示 |
+| 市场总结 | `app/harness/skills/market_summary.py` | `app/services/market_summary_service.py` | 上述全部 | 核心逻辑 + 风险 + 综合判断 |
+| 消息翻译 | `app/harness/skills/news_translation.py` | `app/services/news_translation.py` | 尚未翻译的英文消息 | 中文标题 + 2–3 句中文导语 |
 
 **模型**：由 `backend/.env` 的 `LLM_MODEL` 决定（供应商同理，见「本地开发」的环境变量）；
 页面页脚显示的型号来自 `/health` 的 `ai_config`，不写死在代码里。
 
-**降级行为**：任一服务在数据源或联网搜索不可用时，返回明确的「不可用」状态并回退到
-数据库 / RSS 内容，**不会**编造数据。
+**降级行为**：任一技能在数据源不可用、模型未配置、预算用尽或输出解析失败时，
+返回技能声明的空结构（`fallback`）并在契约里带原因，页面如实显示「暂不可用」，
+**不会**编造数据；运行账本里能查到每一次降级的状态与时间。
 
 前端在拿不到数据时**显示「暂不可用」并说明原因**，不摆任何内置的数字或结论。
 这条以前只是写在文档里：各 section 其实各自带了一份写死的兜底数据
@@ -1216,12 +1270,12 @@ LLM 调用**：彼此不通信、不共享状态，仅通过缓存与数据库�
 
 | 传闻中的能力 | 实际情况 |
 |---|---|
-| 多 Agent 协作 | 5 个**独立的单轮 LLM 调用**，不是 Agent 协作：拼 prompt → `llm.invoke(prompt)` → 解析 JSON。没有工具调用循环、没有 Agent 间通信 |
+| 多 Agent 协作 | 六个 Harness 技能是**各自独立的单轮结构化分析**：取数 → 拼 prompt → 网关调用 → 解析 JSON → 校验。Harness 是固定内核 + 可插拔技能的执行壳，不是 Agent 编排：没有工具调用循环、没有 Agent 间通信、没有自主规划 |
 | RAG / 向量检索 | 没有向量库、没有 embedding、没有检索步骤。历史价格与新闻是直接拼进 prompt 的上下文 |
 | ReAct 推理循环 | 未实现，没有 Thought / Action / Observation 循环 |
 | 实时联网搜索 | 默认关闭（`LLM_SEARCH_ENABLED=false`）。它用的是 MiMo 插件式 `web_search`，不是通用 OpenAI 能力；端点未开通时返回 `HTTP 400 · web search tool found in the request body, but webSearchEnabled is false`，此时回退到 RSS 新闻窗口 |
 | 情感分析 | 不做情感分析：2.0.2 起 `/news` 响应里的死字段与 `/news/sentiment/summary` 端点已移除（DB 列留存历史数据、过滤参数保留），页面不展示情感结论 |
-| Redis / 消息总线 / WebSocket / K8s / WAF / 认证中间件 | 都没有。缓存是内存 + JSON 文件两级 |
+| Redis / 消息总线 / WebSocket / K8s / WAF / 认证中间件 | 都没有。缓存是内存 + JSON 文件两级；运行账本是本地 JSONL 文件 |
 | 交易执行 | 不接券商、不下单、不托管资金 |
 | 量化预测有统计优势 | **前向窗口尚不可判**（1 日 1/20 注，其余尺度 0/20）。历史留出期方向与「永远看多」逐日一致（+0.0pp）、Brier 技能分为负；页面与研究页如实展示，不替模型吹牛 |
 

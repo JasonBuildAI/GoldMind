@@ -12,7 +12,42 @@
 
 ## [Unreleased]
 
-（下一轮的未发布内容记在这里；2.0.3 的全部改动见下方。）
+（下一轮的未发布内容记在这里；2.1.0 的全部改动见下方。）
+
+---
+
+## [2.1.0] - 2026-12-16
+
+### 变更
+
+- **分析层重构为 Harness 架构（固定内核 + 声明式技能）**。新增 `backend/app/harness/`：
+  `contracts.py`（`SkillSpec` / `ToolSpec` / `PromptPlan` / `ParseOutcome` / `HarnessContext` /
+  `RunRecord` / `Generation`）、`registry.py`（技能注册表 + 内容寻址代际 `gen-<16hex>`）、
+  `runtime.py`（`HarnessRuntime.execute`：prepare → blocked 检测 → 指纹门控 → 网关 → parse → 校验 → 记账）、
+  `gateway.py`（`ModelGateway` 唯一真实模型调用入口）、`tools.py`（`ToolRegistry`：`news_window` /
+  `price_context` / `price_window` / `recent_prices`）、`parsing.py`（统一 JSON 提取）、
+  `ledger.py`（追加式运行账本 `cache/harness_runs.jsonl`，最多 400 行）。
+- **六个声明式技能**（`app/harness/skills/`）：看涨因子、看跌因子、机构观点、投资建议、市场总结、
+  消息翻译；prompt 模板集中到 `skills/_templates.py` 真源，摘要计入代际哈希。
+- **五个分析服务的 `analyze` 改为构造 `HarnessContext` 并调用 `get_runtime().execute()`**，
+  删减约 1,100 行重复的门控 / 重试 / 解析样板；类名、`GATE_KEY`、`_ANALYSIS_KEY`、缓存键与响应契约不变。
+  `news_translation.translate_pending()` 走同一运行时（`force=True, raise_errors=True`），
+  保留预算用尽与调用失败两种报告文案。
+- **共享纯函数抽出中立模块**：`services/claim_guard.py`（机构观点诚实性守卫）与
+  `services/advice_contract.py`（投资建议契约归一），原服务保留同名再导出。
+- **新增只读观测接口**：`GET /api/gold/harness`、`GET /api/gold/harness/skills`、
+  `GET /api/gold/harness/runs?limit=`；`docs/API.md` 与 `docs/en/api.md` 随之重新生成。
+- **文档全面重写**：`README.md` / `README_EN.md`（2.1.0 发布横幅、Harness 架构章节、目录结构、
+  文档地图、工作流程、技能说明与诚实声明）、`docs/ARCHITECTURE.md` / `docs/en/architecture.md`
+  （第三节整体改写为 Harness 架构，十一～十四节保留）、`docs/00-产品方向.md` /
+  `docs/en/product-direction.md`、`AGENTS.md` 红线 3、`CONTRIBUTING.md` / `CONTRIBUTING_EN.md`。
+- 版本号 2.0.3 → 2.1.0（`backend/app/main.py`、`app/package.json`、`app/package-lock.json`）。
+
+### 新增
+
+- `backend/tests/unit/test_harness.py`：15 项用例覆盖门控跳过、空结果不记指纹、解析失败、
+  blocked 不调模型、预算用尽降级、`raise_errors`、工具调度与记录、内置注册表与 service key 对齐、
+  代际内容寻址、账本与观测接口。
 
 ---
 

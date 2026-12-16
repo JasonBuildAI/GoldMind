@@ -52,7 +52,8 @@ git checkout -b fix/bug描述
 
 **AI**
 - 任何 OpenAI 兼容的 LLM 端点（OpenAI / DeepSeek / 通义 / Kimi / Ollama / 小米 MiMo 等，
-  配置面见 `README.md`）—— 所有调用只经 `backend/app/services/llm_provider.py`
+  配置面见 `README.md`）—— 客户端只经 `backend/app/services/llm_provider.py` 构造，
+  分析调用只经 `backend/app/harness/` 的 `HarnessRuntime` 与 `ModelGateway`
 
 ### 代码风格
 
@@ -96,8 +97,9 @@ GoldMind/
 │   └── package.json
 ├── backend/               # 后端（FastAPI + Python）
 │   ├── app/
-│   │   ├── services/      # 业务逻辑（含 llm_provider 与 single_flight）
-│   │   ├── routers/       # API 路由
+│   │   ├── harness/       # 分析层 Harness（固定内核 + 声明式技能 + 运行账本）
+│   │   ├── services/      # 业务逻辑（含 llm_provider、llm_gate、quant/ 与 single_flight）
+│   │   ├── routers/       # API 路由（含 harness.py 只读观测接口）
 │   │   ├── models/        # 数据模型
 │   │   └── utils/         # 限流等
 │   ├── tests/             # unit / integration / e2e

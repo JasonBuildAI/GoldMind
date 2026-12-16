@@ -101,14 +101,24 @@ def test_no_default_method_returns_fabricated_content():
 
 @pytest.mark.unit
 def test_the_scan_finds_the_default_methods():
-    """守卫要真的扫到方法 —— 空集合上断言「没问题」是假绿。"""
+    """守卫要真的扫到方法 —— 空集合上断言「没问题」是假绿。
+
+    harness 重构后，四个分析器层的空结构定义迁移到了 ``app/harness/skills/``
+    的 ``default_*`` 函数（技能的一部分）；服务层只剩缓存未命中的
+    ``_get_default_response``。扫描器覆盖整个 ``app/``，两处都要继续扫到。
+    """
     found = list(_default_methods())
 
     assert len(found) >= 5, f"只扫到 {len(found)} 个兜底方法，解析八成坏了"
     names = {name for _, name, _, _ in found}
-    assert "_get_default_factors" in names, "没扫到分析器层的兜底方法（第 22 轮修的那个）"
-    assert "_get_default_response" in names
-    assert "get_default_predictions" in names
+    for expected in (
+        "default_factors",
+        "default_predictions",
+        "default_advice",
+        "default_analysis",
+        "_get_default_response",
+    ):
+        assert expected in names, f"没扫到兜底方法 {expected}（空集合上的绿色是假绿）"
 
 
 @pytest.mark.unit

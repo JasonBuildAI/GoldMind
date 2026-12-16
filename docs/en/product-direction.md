@@ -48,12 +48,14 @@ and what the bullish and bearish arguments are".
 | Quant prediction engine | 14 factors covering four categories of drivers (monetary policy and rates / safe-haven and credit / supply-demand structure / market and technicals), all from free public data sources and updated automatically on each source's own release cadence; rolling z-scores are combined into a score → **one calibrated distribution** over 1 / 5 / 20 / 60 / 250 trading days (intraday–1 week / 1–3 months / 6–18 months) (expected return μ, uncertainty σ, upside probability p = 1 − F̂(−μ/scale), the tail share of that same calibrated distribution); the direction = sign(μ), and the price target and range and the three scenarios are all derived from this one distribution — factor scores are uncalibrated inputs, and the "factor bias (uncalibrated)" row is listed separately for comparison only; **each horizon has its own dominant weights** (short horizons: capital flows and technicals; medium horizons: policy expectations and the dollar; long horizons: central-bank purchases and demand structure); the walk-forward backtest hit rate scores exactly this direction, compared against "always long / momentum / coin flip", with the uncalibrated score direction's record listed as a separate tier. Per-source failures are annotated on the page with the reason, and when fewer than 3 factors are available it says plainly that the "prediction is unavailable"; the 1-year horizon **stops publishing a direction** by the pre-registered rule (it matched "always long" day by day in the holdout and has no verifiable edge) and publishes only the fair-value deviation and the annual calibrated interval |
 | Frontend dashboard | Vue 3 single-page dashboard (Pinia + Vite, two HTML entries): masthead + 7 sections (Conclusion / Market / Drivers / Messages / Quant Prediction / Strategy / Data & Methods) — Messages is a first-class section (`#messages`), not a block inside "Drivers" — with 30-second quote polling (paused while the tab is hidden); plus a separate "Research" page (`app/research.html`) showing the holdout evaluation of the pre-registered candidates. Visual language and component rules live in `docs/20-前端设计规范.md` |
 | Cache | Two-level cache: in-process memory + JSON files, supporting multiple processes and sharing across restarts |
+| Analysis Harness (2.1.0) | A fixed kernel (runtime / registry with immutable generations / model gateway / data tools / run ledger) plus six declarative skills; each run is one single-turn structured analysis with unified gating, parsing, validation and degradation; run ledger `cache/harness_runs.jsonl`, read-only endpoints `GET /api/gold/harness`, `/harness/skills`, `/harness/runs`. **Not multi-agent orchestration** (see section 3); details in `docs/en/architecture.md` section 3 |
 
 **LLM provider**: not hardcoded — any OpenAI-compatible endpoint (OpenAI / DeepSeek / Qwen /
 Kimi / Ollama / Xiaomi MiMo …) works, decided by `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`
 in `backend/.env` (missing any one of the three counts as "unconfigured": each section honestly
-shows "temporarily unavailable"), and constructed uniformly through
-`app/services/llm_provider.py`.
+shows "temporarily unavailable"); clients are constructed uniformly through
+`app/services/llm_provider.py` and analysis calls are issued through `ModelGateway` in
+`app/harness/gateway.py`.
 
 ---
 
@@ -61,7 +63,7 @@ shows "temporarily unavailable"), and constructed uniformly through
 
 | Capability | Description |
 |------|------|
-| Multi-agent collaboration / ReAct / RAG | The current implementation is a **single-turn prompt call**: `llm.invoke(prompt)` → parse the JSON. There is no tool-calling loop, no vector retrieval and no inter-agent communication. The early `app/agents/` package was never instantiated and has been deleted. |
+| Multi-agent collaboration / ReAct / RAG | The current implementation is a **single-turn prompt call**: load data → build prompt → model gateway → parse JSON. Since 2.1.0 a fixed Harness kernel executes declarative skills, but there is still no tool-calling loop, no vector retrieval, no inter-agent communication and no autonomous planning. The early `app/agents/` package was never instantiated and has been deleted. |
 | User system and personalization | No login, no user profiles; "personalized advice" is actually a generic strategy in three tiers by risk preference. |
 | Mobile | None. |
 | Event-conditioned distributions | Event tags (FOMC / CPI / NFP / central-bank decision / central-bank buying) shipped as deterministic rules with no calendar API; the "distribution conditioned on the event" needs a free, verifiable macro calendar that was not found on 2026-10-03, so it is **not landed**. |
